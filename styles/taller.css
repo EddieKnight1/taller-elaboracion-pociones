@@ -1,0 +1,409 @@
+/* Estilos del Taller de Elaboración de Pociones. Prefijo propio (taller-)
+   para no chocar con La Taberna de las Apuestas cuando están las dos activas. */
+
+.taller-portal, .taller-game {
+  padding: 8px;
+  font-size: 14px;
+}
+
+.taller-portal .hint, .taller-game .hint {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.taller-portal .limit-reached {
+  font-weight: bold;
+  font-style: normal;
+  opacity: 1;
+  color: #b23c3c;
+}
+
+.taller-portal .game-section {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(122, 92, 62, 0.4);
+}
+
+.taller-portal .game-section h3 {
+  margin: 0 0 2px 0;
+}
+
+.taller-portal .form-group {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.taller-game .dice-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.taller-game .die {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: #fff;
+  color: #222;
+  border: 2px solid #999;
+  font-weight: bold;
+}
+
+.taller-game .color-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+}
+
+.taller-game .log {
+  margin-top: 10px;
+  max-height: 90px;
+  overflow-y: auto;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.taller-game .ended-banner {
+  margin-top: 10px;
+  text-align: center;
+  border-top: 1px solid #7a5c3e;
+  padding-top: 8px;
+}
+
+.taller-potions .recipe-line {
+  margin: 2px 0 8px 0;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.taller-potions .progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.taller-potions .progress .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #7a5c3e;
+  background: transparent;
+}
+
+.taller-potions .progress .dot.ok {
+  background: #1e8449;
+}
+
+.taller-potions .progress .dot.ko {
+  background: #b23c3c;
+}
+
+.taller-potions .progress .tally {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.taller-potions .carried {
+  font-weight: bold;
+  font-style: normal;
+  opacity: 1;
+  color: #1e8449;
+}
+
+.taller-potions .carried.bad {
+  color: #b23c3c;
+}
+
+.taller-potions .skill-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.taller-potions .skill-buttons button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.taller-potions .skill-buttons .bonus {
+  font-weight: bold;
+  opacity: 0.8;
+}
+
+.taller-potions .result-heading {
+  margin: 6px 0 2px 0;
+  font-weight: bold;
+}
+
+.taller-potions .result-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.taller-potions .result-list.good li {
+  color: #1e8449;
+}
+
+.taller-potions .result-list.bad li {
+  color: #b23c3c;
+}
+
+.taller-potions .ended-banner.is-failure h3 {
+  color: #b23c3c;
+}
+
+.taller-potions .item-notice {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.taller-skills-menu .hint {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.taller-skills-menu .round-block {
+  border: 1px solid rgba(122, 92, 62, 0.5);
+  border-radius: 6px;
+  padding: 6px 10px 10px 10px;
+  margin-bottom: 10px;
+}
+
+.taller-skills-menu .round-block legend {
+  font-weight: bold;
+  padding: 0 4px;
+}
+
+.taller-skills-menu .skill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 8px;
+}
+
+.taller-skills-menu .skill-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.taller-skills-menu .menu-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.taller-sources-menu .hint {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.taller-sources-menu fieldset {
+  border: 1px solid rgba(122, 92, 62, 0.5);
+  border-radius: 6px;
+  padding: 6px 10px 10px 10px;
+  margin-bottom: 10px;
+}
+
+.taller-sources-menu legend {
+  font-weight: bold;
+  padding: 0 4px;
+}
+
+.taller-sources-menu .chosen-list,
+.taller-sources-menu .rest-list {
+  margin: 0;
+  padding-left: 0;
+  list-style-position: inside;
+}
+
+.taller-sources-menu .rest-list {
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.taller-sources-menu li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+
+.taller-sources-menu li.missing .pack-label {
+  color: #b23c3c;
+}
+
+.taller-sources-menu .rest-list label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.taller-sources-menu .pack-label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.taller-sources-menu .pack-origin {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.taller-sources-menu .order-buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.taller-sources-menu .order-buttons button {
+  width: 26px;
+  line-height: 1;
+  padding: 2px 0;
+}
+
+.taller-sources-menu .menu-buttons {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.taller-craft-note .taller-manual {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.taller-settings-section .section-intro {
+  margin: 0 0 10px 0;
+}
+
+.taller-settings-section .hint {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.taller-settings-section .setting-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(122, 92, 62, 0.25);
+}
+
+.taller-settings-section .setting-row > label {
+  font-weight: bold;
+}
+
+.taller-settings-section .setting-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+}
+
+.taller-settings-section .setting-control input[type="number"],
+.taller-settings-section .setting-control select,
+.taller-settings-section .setting-control input[type="text"] {
+  min-width: 180px;
+}
+
+.taller-settings-section .range-echo {
+  min-width: 3em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.taller-settings-section .setting-hint {
+  grid-column: 1 / -1;
+  margin: 2px 0 0 0;
+  font-size: 12px;
+}
+
+.taller-settings-section .menu-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* Pociones elaboradas con La Taberna 1.2.1 o anterior: su descripción lleva
+   las clases antiguas. Se mantienen para que se sigan viendo igual. */
+.taberna-craft-note .taberna-manual {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+/* ---------------- Ventanas con scroll ---------------- */
+/* Hasta la 1.2.1 las ventanas crecían hasta caber todo el contenido aunque se
+   salieran de la pantalla, y en pantallas pequeñas no se veía el final. Ahora
+   tienen altura máxima, se pueden redimensionar y el contenido hace scroll. */
+
+.application.taller-window {
+  max-height: calc(100vh - 20px);
+}
+
+.application.taller-window .window-content {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* En las ventanas de ajustes la barra de Guardar se queda fija abajo y solo
+   hace scroll la lista de ajustes. */
+.application.taller-settings-window .window-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.taller-settings-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.taller-settings-section .section-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.taller-settings-section .menu-buttons {
+  flex: 0 0 auto;
+  border-top: 1px solid rgba(122, 92, 62, 0.4);
+  padding-top: 8px;
+}
+
+.taller-world-compendium .status {
+  margin: 8px 0;
+  font-weight: bold;
+}
+
+.taller-world-compendium .status.ok {
+  color: #1e8449;
+}
+
+.taller-round-indicator,
+.taller-potions .round-indicator {
+  font-weight: bold;
+  margin: 4px 0;
+}

@@ -1,0 +1,17 @@
+# Sistema operativo / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Por si en el futuro se añade algún paso de build con npm
+node_modules/
+
+# Empaquetados locales (la Action genera el module.zip de la release)
+dist/
+*.zip
+
+# Scripts de prueba temporales usados durante el desarrollo
+scripts/_*.mjs
+scripts/_*.js

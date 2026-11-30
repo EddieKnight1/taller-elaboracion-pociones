@@ -1,0 +1,85 @@
+name: Publicar release del Taller
+
+# Se dispara al empujar un tag "vX.Y.Z" (p. ej. v1.3.0). El workflow:
+#   1. comprueba que el tag coincide con la versión de module.json,
+#   2. valida module.json y la sintaxis de los scripts,
+#   3. fija en module.json la URL de descarga de ESTA versión,
+#   4. empaqueta module.zip y publica la Release con module.zip + module.json.
+#
+# La URL "manifest" de module.json apunta a releases/latest, así que Foundry
+# siempre encuentra la última versión. La URL "download" se reescribe aquí para
+# que cada release descargue su propio zip y no el de la última.
+#
+# Requisito en GitHub: Settings → Actions → General → Workflow permissions →
+# "Read and write permissions". Sin eso la Action no puede crear la Release.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Node 22 reconoce solos los módulos ES (import/export) al usar --check.
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Leer versiones
+        id: v
+        run: |
+          echo "tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "module=$(jq -r '.version' module.json)" >> "$GITHUB_OUTPUT"
+          echo "id=$(jq -r '.id' module.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Comprobar que el tag coincide con module.json
+        run: |
+          if [ "${{ steps.v.outputs.tag }}" != "${{ steps.v.outputs.module }}" ]; then
+            echo "::error::El tag (v${{ steps.v.outputs.tag }}) no coincide con la versión de module.json (${{ steps.v.outputs.module }})"
+            exit 1
+          fi
+
+      - name: Validar module.json y ficheros que declara
+        run: |
+          jq -e '.id and .title and .version and .compatibility.minimum and .manifest and .download' module.json > /dev/null \
+            || { echo "::error::A module.json le falta algún campo obligatorio"; exit 1; }
+          for f in $(jq -r '(.esmodules // [])[], (.styles // [])[], (.languages // [])[].path' module.json); do
+            [ -f "$f" ] || { echo "::error::module.json declara $f, pero no existe"; exit 1; }
+          done
+          for f in lang/*.json; do jq empty "$f" || { echo "::error::$f no es JSON válido"; exit 1; }; done
+
+      - name: Comprobar la sintaxis de los scripts
+        run: |
+          for f in scripts/*.js; do
+            node --check "$f" || { echo "::error::Error de sintaxis en $f"; exit 1; }
+          done
+
+      - name: Fijar la URL de descarga de esta versión
+        run: |
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/module.zip"
+          jq --arg url "$url" '.download = $url' module.json > module.tmp && mv module.tmp module.json
+          echo "download: $url"
+
+      - name: Crear module.zip
+        run: |
+          zip -r module.zip module.json README.md CHANGELOG.md LICENSE \
+            scripts templates styles lang -x "*.DS_Store" "scripts/_*"
+          echo "--- Contenido de module.zip ---"
+          unzip -l module.zip
+
+      - name: Publicar la Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ steps.v.outputs.id }} v${{ steps.v.outputs.tag }}
+          files: |
+            module.zip
+            module.json
+          generate_release_notes: true

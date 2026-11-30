@@ -1,0 +1,286 @@
+import { MODULE_ID, TEMPLATE_PATH } from "./module-id.js";
+import { POTIONS } from "./potions-catalog.js";
+import { findSourceInPacks } from "./potion-item.js";
+import { normalizeDrinkActivation } from "./potion-automation.js";
+
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+/**
+ * Compendio de pociones del mundo.
+ *
+ * El módulo no distribuye un compendio ya construido (eso exige construir un
+ * pack LevelDB fuera de Foundry). En su lugar, el GM lo genera desde el propio
+ * Foundry: se crea un compendio de **mundo** y se llena con las pociones del
+ * catálogo clonadas de los compendios de origen, ya corregidas (se beben como
+ * acción adicional). El Taller lo usa como primer origen al elaborar.
+ *
+ * Por qué de mundo y no del módulo:
+ *
+ * - Su id es `world.taller-pociones`, que no depende del id del módulo. Una
+ *   referencia por UUID a sus pociones sobrevive a renombrar o partir módulos.
+ * - Lo que el GM edite ahí no se machaca al actualizar el módulo. Es la base
+ *   del futuro editor de pociones (backlog 1.3.0, punto 6).
+ * - El contenido sale del dnd5e instalado en cada mesa: no redistribuimos nada.
+ *
+ * Regenerarlo es seguro: cada poción lleva en una bandera su id del catálogo y
+ * una huella de su contenido. Si al regenerar la huella no coincide, es que el
+ * GM la ha editado, y no se toca salvo que se pida forzar.
+ */
+
+export const PACK_NAME = "taller-pociones";
+export const PACK_ID = `world.${PACK_NAME}`;
+const PACK_LABEL = "Taller: pociones";
+
+/** Solo el rol Gamemaster (no el Asistente) puede generar o regenerar. */
+export function isFullGamemaster(user = game.user) {
+  return (user?.role ?? 0) >= CONST.USER_ROLES.GAMEMASTER;
+}
+
+/** El compendio del mundo, si existe. */
+export function worldPotionPack() {
+  return game.packs?.get(PACK_ID) ?? null;
+}
+
+/**
+ * Busca una poción del catálogo en el compendio del mundo, por su bandera.
+ * @returns {Promise<Item|null>}
+ */
+export async function findInWorldCompendium(potion) {
+  const pack = worldPotionPack();
+  if (!pack || !potion) return null;
+  try {
+    const index = await pack.getIndex({ fields: [`flags.${MODULE_ID}.catalog`] });
+    const entry = index.find((e) => e.flags?.[MODULE_ID]?.catalog?.id === potion.id);
+    return entry ? await pack.getDocument(entry._id) : null;
+  } catch (err) {
+    console.warn("Taller de Pociones | No se pudo leer el compendio del mundo:", err);
+    return null;
+  }
+}
+
+/**
+ * Huella del contenido de una poción: nombre, imagen, datos del sistema y
+ * efectos. No incluye las banderas (ahí vive la propia huella) ni las marcas
+ * de tiempo. djb2 en 32 bits: no es criptográfica, solo detecta cambios.
+ */
+export function contentHash(doc) {
+  const data = typeof doc?.toObject === "function" ? doc.toObject() : doc;
+  const payload = JSON.stringify({
+    name: data?.name,
+    img: data?.img,
+    system: data?.system,
+    effects: (data?.effects ?? []).map((e) => ({ name: e.name, changes: e.changes, statuses: e.statuses })),
+  });
+  let hash = 5381;
+  for (let i = 0; i < payload.length; i++) hash = ((hash << 5) + hash + payload.charCodeAt(i)) | 0;
+  return (hash >>> 0).toString(16);
+}
+
+async function ensurePack() {
+  const existing = worldPotionPack();
+  if (existing) return { pack: existing, created: false };
+
+  const Collection = foundry.documents?.collections?.CompendiumCollection ?? globalThis.CompendiumCollection;
+  if (typeof Collection?.createCompendium !== "function") {
+    throw new Error("Esta versión de Foundry no ofrece CompendiumCollection.createCompendium.");
+  }
+  const pack = await Collection.createCompendium({ type: "Item", label: PACK_LABEL, name: PACK_NAME });
+
+  // Asistentes y jugadores solo pueden mirar. Si la versión de Foundry no deja
+  // configurarlo así, el compendio sigue siendo útil; se avisa en la consola.
+  try {
+    await pack.configure({
+      ownership: { PLAYER: "OBSERVER", TRUSTED: "OBSERVER", ASSISTANT: "OBSERVER", GAMEMASTER: "OWNER" },
+    });
+  } catch (err) {
+    console.warn("Taller de Pociones | No se pudieron fijar los permisos del compendio del mundo:", err);
+  }
+  return { pack, created: true };
+}
+
+/**
+ * Genera o actualiza el compendio del mundo.
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.force=false] - Sobrescribir también las pociones
+ *   que el GM haya editado a mano.
+ * @returns {Promise<object|null>} Informe de lo hecho, o null si no se pudo.
+ */
+export async function generatePotionCompendium({ force = false } = {}) {
+  if (!isFullGamemaster()) {
+    ui.notifications.warn("Solo un usuario con rol Gamemaster puede generar el compendio de pociones.");
+    return null;
+  }
+
+  const report = { created: [], updated: [], unchanged: [], keptEdited: [], notFound: [], failed: [], packCreated: false };
+
+  let pack;
+  try {
+    const result = await ensurePack();
+    pack = result.pack;
+    report.packCreated = result.created;
+  } catch (err) {
+    console.error("Taller de Pociones | No se pudo crear el compendio del mundo:", err);
+    ui.notifications.error(`No se pudo crear el compendio de pociones: ${err.message}`);
+    return null;
+  }
+
+  const wasLocked = pack.locked;
+  if (wasLocked) await pack.configure({ locked: false });
+
+  try {
+    const existing = await pack.getDocuments();
+    const byCatalogId = new Map();
+    for (const doc of existing) {
+      const id = doc.getFlag(MODULE_ID, "catalog")?.id;
+      if (id) byCatalogId.set(id, doc);
+    }
+
+    for (const potion of POTIONS) {
+      try {
+        await syncOne(pack, potion, byCatalogId.get(potion.id) ?? null, { force, report });
+      } catch (err) {
+        console.error(`Taller de Pociones | Falló "${potion.name}" al generar el compendio:`, err);
+        report.failed.push(potion.name);
+      }
+    }
+  } finally {
+    if (wasLocked) await pack.configure({ locked: true });
+  }
+
+  reportGeneration(report);
+  return report;
+}
+
+async function syncOne(pack, potion, current, { force, report }) {
+  const source = await findSourceInPacks(potion);
+  if (!source) {
+    report.notFound.push(potion.name);
+    return;
+  }
+
+  if (current && !force) {
+    const stored = current.getFlag(MODULE_ID, "catalog")?.hash;
+    if (stored && stored !== contentHash(current)) {
+      report.keptEdited.push(current.name);
+      return;
+    }
+  }
+
+  const data = source.toObject();
+  delete data._id;
+  normalizeDrinkActivation(data, potion);
+  // Huella de lo que sale del origen ya corregido. Si coincide con la de la
+  // última generación, el origen no ha cambiado y no hay nada que hacer.
+  const sourceHash = contentHash(data);
+  if (current && !force && current.getFlag(MODULE_ID, "catalog")?.sourceHash === sourceHash) {
+    report.unchanged.push(current.name);
+    return;
+  }
+  foundry.utils.setProperty(data, `flags.${MODULE_ID}.catalog`, {
+    id: potion.id,
+    sourceUuid: source.uuid,
+    generatedAt: Date.now(),
+    sourceHash,
+    hash: null,
+  });
+
+  let doc;
+  if (current) {
+    // Se recrea con el mismo _id para que su UUID no cambie: es más fiable que
+    // un update, que no sustituye limpiamente actividades ni efectos.
+    data._id = current.id;
+    await current.delete();
+    doc = await Item.implementation.create(data, { pack: pack.collection, keepId: true });
+    report.updated.push(doc?.name ?? potion.name);
+  } else {
+    doc = await Item.implementation.create(data, { pack: pack.collection });
+    report.created.push(doc?.name ?? potion.name);
+  }
+
+  // La huella se calcula sobre el documento ya guardado: el servidor puede
+  // completar campos por defecto y la huella tiene que ser la de lo guardado.
+  if (doc) await doc.setFlag(MODULE_ID, "catalog.hash", contentHash(doc));
+}
+
+function reportGeneration(report) {
+  console.log("Taller de Pociones | compendio del mundo:", report);
+  const bits = [];
+  if (report.created.length) bits.push(`${report.created.length} creada(s)`);
+  if (report.updated.length) bits.push(`${report.updated.length} actualizada(s)`);
+  if (report.unchanged.length) bits.push(`${report.unchanged.length} sin cambios`);
+  if (report.keptEdited.length) bits.push(`${report.keptEdited.length} editada(s) por el GM y respetada(s)`);
+  const head = `Compendio "${PACK_LABEL}": ${bits.join(", ") || "nada que hacer"}.`;
+  if (report.notFound.length || report.failed.length) {
+    const missing = [...report.notFound, ...report.failed];
+    ui.notifications.warn(`${head} No se pudieron generar: ${missing.join(", ")}. Detalle en la consola (F12).`);
+  } else {
+    ui.notifications.info(head);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Ventana de ajustes                                                 */
+/* ------------------------------------------------------------------ */
+
+export class PotionCompendiumMenu extends HandlebarsApplicationMixin(ApplicationV2) {
+  static DEFAULT_OPTIONS = {
+    id: "taller-world-compendium",
+    tag: "div",
+    classes: ["taller-window"],
+    window: { title: "Compendio de pociones del mundo", icon: "fa-solid fa-box-archive", resizable: true },
+    position: { width: 520, height: "auto" },
+  };
+
+  static PARTS = {
+    body: { template: `${TEMPLATE_PATH}/world-compendium.hbs` },
+  };
+
+  async _prepareContext() {
+    const pack = worldPotionPack();
+    let count = 0;
+    if (pack) {
+      try {
+        count = (await pack.getIndex()).size;
+      } catch {
+        count = 0;
+      }
+    }
+    return {
+      exists: !!pack,
+      packId: PACK_ID,
+      label: PACK_LABEL,
+      count,
+      total: POTIONS.length,
+      canGenerate: isFullGamemaster(),
+      busy: !!this._busy,
+    };
+  }
+
+  _onRender() {
+    this.element.querySelector("[data-action='generate']")?.addEventListener("click", () => this._run(false));
+    this.element.querySelector("[data-action='force']")?.addEventListener("click", () => this._run(true));
+  }
+
+  async _run(force) {
+    if (this._busy) return;
+    if (force) {
+      const ok = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Sobrescribir pociones editadas" },
+        content:
+          "<p>Se volverán a generar <strong>todas</strong> las pociones del compendio desde sus compendios " +
+          "de origen, <strong>incluidas las que hayas editado a mano</strong>. Esos cambios se perderán.</p>" +
+          "<p>¿Seguro?</p>",
+      });
+      if (!ok) return;
+    }
+    this._busy = true;
+    this.render();
+    try {
+      await generatePotionCompendium({ force });
+    } finally {
+      this._busy = false;
+      this.render();
+    }
+  }
+}

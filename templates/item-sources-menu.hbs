@@ -1,0 +1,52 @@
+<div class="taller-sources-menu">
+  <p class="hint">
+    Las pociones se clonan del primer compendio de esta lista que las contenga.
+    El orden decide qué versión gana si un objeto está en varios.
+  </p>
+
+  <fieldset>
+    <legend>Compendios usados, en orden</legend>
+    {{#if hasChosen}}
+      <ol class="chosen-list">
+        {{#each chosen}}
+          <li class="{{#if this.missing}}missing{{/if}}">
+            <input type="checkbox" data-action="toggle" data-pack-id="{{this.id}}" checked />
+            <span class="pack-label">
+              {{this.label}}
+              <span class="pack-origin">{{this.origin}} · <code>{{this.id}}</code></span>
+            </span>
+            <span class="order-buttons">
+              <button type="button" data-action="move" data-pack-id="{{this.id}}" data-delta="-1"
+                      {{#if this.isFirst}}disabled{{/if}} title="Subir">▲</button>
+              <button type="button" data-action="move" data-pack-id="{{this.id}}" data-delta="1"
+                      {{#if this.isLast}}disabled{{/if}} title="Bajar">▼</button>
+            </span>
+          </li>
+        {{/each}}
+      </ol>
+    {{else}}
+      <p class="hint">No hay ninguno marcado. Marca al menos uno de la lista de abajo.</p>
+    {{/if}}
+  </fieldset>
+
+  <fieldset>
+    <legend>Otros compendios de objetos disponibles</legend>
+    <ul class="rest-list">
+      {{#each rest}}
+        <li>
+          <label>
+            <input type="checkbox" data-action="toggle" data-pack-id="{{this.id}}" />
+            <span class="pack-label">
+              {{this.label}}
+              <span class="pack-origin">{{this.origin}} · <code>{{this.id}}</code></span>
+            </span>
+          </label>
+        </li>
+      {{/each}}
+    </ul>
+  </fieldset>
+
+  <footer class="menu-buttons">
+    <button type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+  </footer>
+</div>

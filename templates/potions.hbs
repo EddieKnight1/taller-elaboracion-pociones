@@ -1,0 +1,84 @@
+<div class="taller-game taller-potions">
+  <header class="recipe">
+    <h3>
+      {{#if colorHex}}<span class="color-swatch" style="background-color:{{colorHex}}"></span>{{/if}}
+      {{potionName}}
+    </h3>
+    <p class="hint">{{potionBlurb}}</p>
+    <p class="recipe-line">
+      {{rarityLabel}} · CD <strong>{{dc}}</strong> · coste <strong>{{costGp}} gp</strong> · {{playerName}}
+    </p>
+  </header>
+
+  <div class="progress">
+    {{#each progressDots}}
+      <span class="dot {{#if this.done}}{{#if this.success}}ok{{else}}ko{{/if}}{{/if}}"></span>
+    {{/each}}
+    <span class="tally">{{successes}} éxito(s) · {{fails}} fallo(s)</span>
+  </div>
+
+  {{#unless ended}}
+    <p class="round-indicator">Ronda {{round}} — {{roundLabel}}</p>
+
+    {{#if carriedModifier}}
+      <p class="hint carried {{#if carriedIsPenalty}}bad{{/if}}">Arrastras {{carriedLabel}} a esta tirada.</p>
+    {{/if}}
+
+    {{#if lastRoll}}
+      <div class="dice-row">
+        <span class="die" {{#if colorHex}}style="border-color:{{colorHex}}"{{/if}}>{{lastRoll.total}}</span>
+        <span class="hint">(d20: {{lastRoll.natural}})</span>
+      </div>
+    {{/if}}
+
+    {{#if choosing}}
+      <p class="hint">Elige con qué habilidad afrontas esta ronda:</p>
+      <div class="skill-buttons">
+        {{#each skills}}
+          <button type="button" data-action="craft" data-skill="{{this.key}}">
+            {{this.label}} <span class="bonus">{{this.bonusLabel}}</span>
+          </button>
+        {{/each}}
+      </div>
+    {{else if revealing}}
+      <p class="hint">Resolviendo…</p>
+    {{/if}}
+  {{/unless}}
+
+  <div class="log">
+    {{#each log}}
+      <p>{{this}}</p>
+    {{/each}}
+  </div>
+
+  {{#if ended}}
+    <div class="ended-banner {{#if failed}}is-failure{{/if}}">
+      <h3>{{qualityLabel}}</h3>
+
+      {{#if effects.length}}
+        <p class="result-heading">Efectos adicionales</p>
+        <ul class="result-list good">
+          {{#each effects}}<li><strong>{{this.label}}:</strong> {{this.text}}</li>{{/each}}
+        </ul>
+      {{/if}}
+
+      {{#if drawbacks.length}}
+        <p class="result-heading">Inconvenientes</p>
+        <ul class="result-list bad">
+          {{#each drawbacks}}<li><strong>{{this.label}}:</strong> {{this.text}}</li>{{/each}}
+        </ul>
+      {{/if}}
+
+      {{#if mishaps.length}}
+        <p class="result-heading">Percances</p>
+        <ul class="result-list bad">
+          {{#each mishaps}}<li><strong>{{this.label}}:</strong> {{this.text}}</li>{{/each}}
+        </ul>
+      {{/if}}
+
+      {{#if itemNotice}}<p class="item-notice">{{itemNotice}}</p>{{/if}}
+
+      <button type="button" data-action="close-game">Cerrar</button>
+    </div>
+  {{/if}}
+</div>

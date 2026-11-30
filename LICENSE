@@ -1,0 +1,54 @@
+MIT License
+
+Copyright (c) 2026 Eddie Knight
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## Créditos de terceros
+
+### Elaboración de Pociones
+
+El minijuego de elaboración de pociones de este módulo está basado en el
+**"Potion Brewing Minigame"** de **Sanctum of Maps**:
+
+https://www.patreon.com/sanctumofmaps/posts/potion-brewing-d-156380492
+
+De ese material provienen la estructura del desafío (tres rondas de
+Preparación, Elaboración y Acabado, con sus listas de habilidades), el recuento
+de éxitos y fallos, la escala de calidad de la poción resultante, la tabla de
+dificultad por rareza y las tablas de Percances, Efectos Adicionales e
+Inconvenientes que sirvieron de punto de partida.
+
+La adaptación a Foundry VTT, el catálogo de pociones, la separación de las
+tablas por categoría de poción, el sistema de costes y la implementación en
+código son obra del autor de este módulo, y no están respaldados por Sanctum of
+Maps ni asociados a ellos.
+
+Los derechos del material original pertenecen a sus autores. Si eres el titular
+y quieres que cambie la atribución o retire esta adaptación, escribe a
+me@eddieknight.com.
+
+### Objetos del sistema
+
+Este módulo no redistribuye objetos: clona las pociones de los compendios que
+ya tenga instalados cada mesa (el del sistema dnd5e u otros que configure el
+usuario). Los derechos de esos objetos pertenecen a quien corresponda en cada
+caso.

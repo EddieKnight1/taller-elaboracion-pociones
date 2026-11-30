@@ -1,0 +1,44 @@
+<div class="taller-portal">
+  {{#if limitReached}}
+    <p class="hint limit-reached">Ya has elaborado tu(s) {{craftLimit}} pieza(s) de hoy. Vuelve mañana.</p>
+  {{else}}
+    <p class="hint">
+      Elige tu personaje y qué quieres elaborar. El coste se cobra al empezar
+      y no se devuelve, salga bien o mal.
+      {{#if remainingCrafts}}Te queda(n) {{remainingCrafts}} elaboración(es) hoy.{{/if}}
+    </p>
+
+    <div class="form-group">
+      <label>Tu personaje</label>
+      <select name="actorId">
+        {{#each actors}}
+          <option value="{{this.id}}">{{this.name}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <hr />
+
+    {{#each crafts}}
+      <section class="game-section">
+        <h3><i class="{{icon}}"></i> {{label}}</h3>
+        <p class="hint">{{description}}</p>
+        <div class="form-group">
+          <label>{{this.choiceLabel}}</label>
+          <select data-choice-for="{{this.id}}">
+            {{#each this.choices}}
+              <optgroup label="{{this.groupLabel}}">
+                {{#each this.options}}
+                  <option value="{{this.id}}">{{this.label}}</option>
+                {{/each}}
+              </optgroup>
+            {{/each}}
+          </select>
+        </div>
+        <button type="button" data-action="start-craft" data-craft-id="{{this.id}}">⚗️ Empezar</button>
+      </section>
+    {{else}}
+      <p class="hint">El Taller no está disponible ahora mismo. Pídele al GM que revise las dependencias.</p>
+    {{/each}}
+  {{/if}}
+</div>

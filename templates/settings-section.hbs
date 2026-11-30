@@ -1,0 +1,46 @@
+<div class="taller-settings-section">
+  <div class="section-scroll">
+  {{#if intro}}<p class="hint section-intro">{{intro}}</p>{{/if}}
+
+  {{#each fields}}
+    <div class="setting-row">
+      <label for="{{this.key}}">{{this.name}}</label>
+
+      <div class="setting-control">
+        {{#if this.isBoolean}}
+          <input type="checkbox" id="{{this.key}}" name="{{this.key}}" {{#if this.checked}}checked{{/if}} />
+        {{/if}}
+
+        {{#if this.isSelect}}
+          <select id="{{this.key}}" name="{{this.key}}">
+            {{#each this.options}}
+              <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        {{/if}}
+
+        {{#if this.isRange}}
+          <input type="range" id="{{this.key}}" name="{{this.key}}" value="{{this.value}}"
+                 min="{{this.min}}" max="{{this.max}}" step="{{this.step}}" />
+          <span class="range-echo" data-echo="{{this.key}}">{{this.value}}</span>
+        {{/if}}
+
+        {{#if this.isNumber}}
+          <input type="number" id="{{this.key}}" name="{{this.key}}" value="{{this.value}}" />
+        {{/if}}
+
+        {{#if this.isText}}
+          <input type="text" id="{{this.key}}" name="{{this.key}}" value="{{this.value}}" />
+        {{/if}}
+      </div>
+
+      {{#if this.hint}}<p class="hint setting-hint">{{this.hint}}</p>{{/if}}
+    </div>
+  {{/each}}
+  </div>
+
+  <footer class="menu-buttons">
+    <button type="button" data-action="reset">Restaurar valores por defecto</button>
+    <button type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+  </footer>
+</div>

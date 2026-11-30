@@ -1,0 +1,33 @@
+<div class="taller-settings-section taller-world-compendium">
+  <p class="hint section-intro">
+    Crea en este mundo el compendio <strong>{{label}}</strong> (<code>{{packId}}</code>) con las
+    {{total}} pociones del catálogo, clonadas de tus compendios de origen y corregidas para que se
+    beban como <strong>acción adicional</strong>. El Taller lo consulta antes que ningún otro.
+  </p>
+  <p class="hint">
+    Puedes editar las pociones del compendio con su hoja normal. Al regenerarlo, las que hayas
+    editado se respetan; solo se rehacen las que no has tocado y cuyo origen ha cambiado.
+    Los asistentes y los jugadores solo pueden consultarlo.
+  </p>
+
+  {{#if exists}}
+    <p class="status ok"><i class="fa-solid fa-circle-check"></i> El compendio existe y tiene {{count}} poción(es).</p>
+  {{else}}
+    <p class="status"><i class="fa-solid fa-circle-info"></i> Todavía no se ha generado.</p>
+  {{/if}}
+
+  {{#if canGenerate}}
+    <footer class="menu-buttons">
+      {{#if exists}}
+        <button type="button" data-action="force" {{#if busy}}disabled{{/if}}>
+          <i class="fa-solid fa-triangle-exclamation"></i> Regenerar todo (pierde ediciones)
+        </button>
+      {{/if}}
+      <button type="button" data-action="generate" {{#if busy}}disabled{{/if}}>
+        <i class="fa-solid fa-box-archive"></i> {{#if busy}}Generando…{{else}}{{#if exists}}Actualizar{{else}}Generar{{/if}}{{/if}}
+      </button>
+    </footer>
+  {{else}}
+    <p class="hint">Solo un usuario con rol <strong>Gamemaster</strong> puede generarlo o actualizarlo.</p>
+  {{/if}}
+</div>
