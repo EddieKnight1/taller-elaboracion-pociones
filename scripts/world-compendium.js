@@ -60,17 +60,52 @@ export async function findInWorldCompendium(potion) {
 
 /**
  * Huella del contenido de una poción: nombre, imagen, datos del sistema y
- * efectos. No incluye las banderas (ahí vive la propia huella) ni las marcas
- * de tiempo. djb2 en 32 bits: no es criptográfica, solo detecta cambios.
+ * efectos (nombre, cambios, condiciones y duración). No incluye las banderas
+ * (ahí vive la propia huella) ni las marcas de tiempo. djb2 en 32 bits: no es
+ * criptográfica, solo detecta cambios.
+ *
+ * Desde la 1.0.1 los cambios de los efectos se leen de `system.changes`, que
+ * es donde los guarda Foundry 14. La 1.0.0 leía `e.changes`, que en Foundry 14
+ * no existe: si el GM solo tocaba los cambios o la duración de un efecto, la
+ * huella no cambiaba y "Actualizar" pisaba su edición.
  */
 export function contentHash(doc) {
   const data = typeof doc?.toObject === "function" ? doc.toObject() : doc;
-  const payload = JSON.stringify({
+  return djb2(JSON.stringify({
+    name: data?.name,
+    img: data?.img,
+    system: data?.system,
+    effects: (data?.effects ?? []).map((e) => ({
+      name: e.name,
+      changes: e.system?.changes ?? e.changes ?? [],
+      statuses: e.statuses,
+      duration: e.duration ?? null,
+    })),
+  }));
+}
+
+/**
+ * Huella tal como la calculaba la 1.0.0. Solo sirve para reconocer las
+ * huellas ya guardadas en compendios generados con esa versión: sin ella,
+ * todas las pociones parecerían editadas por el GM y no se actualizarían
+ * nunca. Ver matchesHash.
+ */
+function legacyContentHash(doc) {
+  const data = typeof doc?.toObject === "function" ? doc.toObject() : doc;
+  return djb2(JSON.stringify({
     name: data?.name,
     img: data?.img,
     system: data?.system,
     effects: (data?.effects ?? []).map((e) => ({ name: e.name, changes: e.changes, statuses: e.statuses })),
-  });
+  }));
+}
+
+/** ¿La huella guardada corresponde a este contenido, con la fórmula nueva o la de la 1.0.0? */
+function matchesHash(stored, doc) {
+  return stored === contentHash(doc) || stored === legacyContentHash(doc);
+}
+
+function djb2(payload) {
   let hash = 5381;
   for (let i = 0; i < payload.length; i++) hash = ((hash << 5) + hash + payload.charCodeAt(i)) | 0;
   return (hash >>> 0).toString(16);
@@ -161,9 +196,16 @@ async function syncOne(pack, potion, current, { force, report }) {
 
   if (current && !force) {
     const stored = current.getFlag(MODULE_ID, "catalog")?.hash;
-    if (stored && stored !== contentHash(current)) {
+    if (stored && !matchesHash(stored, current)) {
       report.keptEdited.push(current.name);
       return;
+    }
+    // Huella de la 1.0.0: se pasa a la fórmula nueva para que, a partir de
+    // ahora, también se detecten las ediciones en los cambios y la duración de
+    // los efectos. Lo que el GM hubiera tocado ahí ANTES de actualizar no se
+    // puede distinguir y se toma como contenido de partida.
+    if (stored && stored !== contentHash(current)) {
+      await current.setFlag(MODULE_ID, "catalog.hash", contentHash(current));
     }
   }
 
@@ -173,7 +215,8 @@ async function syncOne(pack, potion, current, { force, report }) {
   // Huella de lo que sale del origen ya corregido. Si coincide con la de la
   // última generación, el origen no ha cambiado y no hay nada que hacer.
   const sourceHash = contentHash(data);
-  if (current && !force && current.getFlag(MODULE_ID, "catalog")?.sourceHash === sourceHash) {
+  const storedSource = current?.getFlag(MODULE_ID, "catalog")?.sourceHash;
+  if (current && !force && (storedSource === sourceHash || storedSource === legacyContentHash(data))) {
     report.unchanged.push(current.name);
     return;
   }

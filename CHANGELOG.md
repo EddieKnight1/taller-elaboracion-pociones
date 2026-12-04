@@ -4,7 +4,61 @@ Todas las versiones notables del módulo se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el versionado sigue [SemVer](https://semver.org/lang/es/).
 
-## [1.0.0] — sin publicar
+## [1.0.1] — sin publicar
+
+Versión de correcciones. **Nada probado todavía dentro de Foundry**: solo en
+simulación, con los datos reales de dnd5e 6.1.2.
+
+### Corregido
+
+- **Pociones que no llegaban a la ficha con compendios traducidos.** Las
+  pociones se buscaban solo por nombre, y con una traducción de compendios
+  activa (Babele o similar) el nombre cambia: la Poción de leer la mente sale
+  como "Poción de lectura de mentes" y no se encontraba. Se cobraba la
+  elaboración y no se creaba nada. Ahora se busca, dentro de cada compendio,
+  primero por el `_id` de dnd5e, después por su identificador y solo al final
+  por el nombre. Lo mismo al generar el compendio del mundo, que también se
+  quedaba sin esa poción: si te falta, pulsa **Actualizar** en el menú del
+  compendio.
+- **El chat no decía si la poción había llegado a la ficha.** El mensaje del
+  resultado añade ahora una línea con lo que se ha creado o, si no se ha
+  podido, el motivo.
+- **Efectos aplicados dos veces.** Con el jugador y el GM conectados, al beber
+  una poción los dos clientes podían aplicar los efectos. Ahora solo los
+  aplica el cliente de quien la usa.
+- **Efectos en el formato de Foundry 14.** Los efectos de las tablas y de los
+  percances se escribían al estilo de Foundry 13 (`changes` con `mode` y
+  `duration.seconds`) y podían quedarse sin efecto mecánico. Ahora usan
+  `system.changes` con `type` y `phase` y la duración `{value, units}`, como
+  los de dnd5e 6. Las pociones elaboradas con la 1.0.0 o con La Taberna se
+  convierten al beberlas.
+- ***Llamativa* no daba desventaja en Sigilo.** Usaba una bandera que dnd5e no
+  reconoce; ahora usa el modo de tirada de la habilidad.
+- ***Vigorizante*: los PG temporales no bajaban al recibir daño**, porque un
+  efecto los fijaba. Ahora se suman a la ficha al beber, solo si superan los
+  que ya tienes, y queda un recordatorio con la duración.
+- ***Rígida*** usa la clave de velocidad de dnd5e 6
+  (`movement.speeds.walk`).
+- ***Persistente* y *Fugaz* no cambiaban nada** en las pociones de 2024, que
+  traen su propia duración en el efecto (p. ej. invisibilidad, vuelo). Ahora
+  se escala también esa duración.
+- ***De reflejo* subía a reacción todas las actividades**, también la de
+  exhalar de la Poción de aliento de fuego. Ahora solo la de beber; si no se
+  puede saber cuál es, queda como "aplícalo a mano".
+- **Dados de más o de menos y resultados maximizados sobre fórmulas
+  personalizadas** se daban por aplicados sin cambiar nada. Ahora quedan como
+  "aplícalo a mano".
+- **Compendio del mundo: ediciones del GM en los efectos.** La huella que
+  detecta si el GM ha editado una poción no miraba los cambios ni la duración
+  de sus efectos (en Foundry 14 están en `system.changes`), así que
+  "Actualizar" podía pisar esas ediciones. Ahora los mira. Las huellas de la
+  1.0.0 se reconocen y se pasan a la fórmula nueva al actualizar.
+- **Poción de invisibilidad:** rareza rara (SRD 5.2.1) en vez de muy rara, lo
+  que baja su CD a 14 y su coste al de las raras.
+- **Poción de veneno:** la descripción del catálogo dice 4d6 y la salvación
+  para no quedar Envenenado, como en el SRD 5.2.1.
+
+## [1.0.0] — 2026-11-30
 
 Primera versión como módulo propio. Hasta ahora el Taller formaba parte de La
 Taberna de las Apuestas (hasta su 1.2.1); en la 1.3.0 de La Taberna se separó

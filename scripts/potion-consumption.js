@@ -1,4 +1,5 @@
 import { MODULE_ID, LEGACY_MODULE_ID } from "./module-id.js";
+import { normalizeEffectData } from "./effect-data.js";
 
 /**
  * Aplica los efectos de una poción elaborada a quien se la bebe.
@@ -46,14 +47,28 @@ export function registerConsumptionHooks() {
   // sería silencioso. Usar un objeto SIEMPRE publica una tarjeta en el chat,
   // así que de ahí sacamos el objeto y aplicamos los efectos igual. El control
   // de duplicados hace que, si además saltó un hook, no se aplique dos veces.
+  //
+  // OJO: createChatMessage salta en TODOS los clientes conectados, y el GM es
+  // propietario de todas las fichas. Hasta la 1.0.0 solo se miraba
+  // `actor.isOwner`, así que con el jugador y el GM conectados los dos
+  // clientes aplicaban los efectos (el control de duplicados es por cliente).
+  // Ahora solo actúa el cliente que publicó la tarjeta, que es el mismo que
+  // usó el objeto y en el que saltan los hooks de uso.
   Hooks.on("createChatMessage", (message) => {
     try {
+      if (!isOwnMessage(message)) return;
       const item = itemFromChatMessage(message);
       if (item) handleConsumption(item);
     } catch (err) {
       console.error("Taller de Pociones | Error al leer la tarjeta de uso:", err);
     }
   });
+}
+
+/** ¿Ha publicado este cliente el mensaje? (`author` en Foundry 12+, `user` antes.) */
+function isOwnMessage(message) {
+  const authorId = message?.author?.id ?? message?.user?.id ?? message?._source?.author ?? message?._source?.user;
+  return !!authorId && authorId === game.user?.id;
 }
 
 /**
@@ -179,16 +194,30 @@ async function handleConsumption(item) {
     if (added) applied.push(`+${levels} nivel(es) de agotamiento`);
   }
 
-  // 3. Aplicar los efectos nuevos (puntos temporales, condiciones, etc.).
-  const effects = onConsume.effects ?? [];
-  if (effects.length) {
-    const data = effects.map((effect) => ({
-      ...effect,
-      origin: item.uuid,
-    }));
+  // 3. Aplicar los efectos nuevos (condiciones, penalizadores, recordatorios).
+  // Se pasan al formato de Foundry 14 aquí, al beber, para que también
+  // funcionen las pociones elaboradas con la 1.0.0 o con La Taberna, que los
+  // guardaban al estilo de Foundry 13 (ver effect-data.js).
+  let tempHp = Number(onConsume.tempHp) || 0;
+  const data = [];
+  for (const raw of onConsume.effects ?? []) {
+    const { effect, tempHp: legacyTemp } = normalizeEffectData(raw);
+    tempHp = Math.max(tempHp, legacyTemp);
+    data.push({ ...effect, origin: item.uuid });
+  }
+
+  // 4. Puntos de golpe temporales: directamente sobre la ficha, no con un
+  // efecto (que los dejaría fijos aunque el personaje reciba daño). No se
+  // acumulan: solo se aplican si superan los que ya tiene (SRD 5.2.1).
+  if (tempHp > 0) {
+    const added = await grantTempHp(actor, tempHp);
+    if (added) applied.push(`${tempHp} PG temporales`);
+  }
+
+  if (data.length) {
     try {
       await actor.createEmbeddedDocuments("ActiveEffect", data);
-      applied.push(...effects.map((e) => e.name));
+      applied.push(...data.map((e) => e.name));
     } catch (err) {
       console.error("Taller de Pociones | No se pudieron crear los efectos en la ficha:", err);
       ui.notifications.warn(`No se pudieron aplicar los efectos de ${item.name}. Aplícalos a mano.`);
@@ -198,6 +227,22 @@ async function handleConsumption(item) {
 
   if (applied.length) {
     ui.notifications.info(`${item.name}: ${applied.join(" · ")}.`);
+  }
+}
+
+/**
+ * Pone los PG temporales si son más que los que ya tiene la ficha. Los PG
+ * temporales no se suman entre sí: se elige quedarse con los mayores.
+ */
+async function grantTempHp(actor, value) {
+  const current = Number(actor.system?.attributes?.hp?.temp ?? 0) || 0;
+  if (!(value > current)) return false;
+  try {
+    await actor.update({ "system.attributes.hp.temp": value });
+    return true;
+  } catch (err) {
+    console.error("Taller de Pociones | No se pudieron aplicar los PG temporales:", err);
+    return false;
   }
 }
 
@@ -248,7 +293,7 @@ function statusLabel(statusId) {
 export async function applyEffectsToActor(actor, effects) {
   if (!actor?.isOwner || !effects?.length) return false;
   try {
-    await actor.createEmbeddedDocuments("ActiveEffect", effects);
+    await actor.createEmbeddedDocuments("ActiveEffect", effects.map((e) => normalizeEffectData(e).effect));
     return true;
   } catch (err) {
     console.error("Taller de Pociones | No se pudieron aplicar los efectos al actor:", err);

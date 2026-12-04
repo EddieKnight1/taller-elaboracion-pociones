@@ -8,6 +8,7 @@ import { getRoundSkills, craftingSkillBonuses } from "./crafting-skills.js";
 import { getSaveBonus } from "./dnd5e-actor.js";
 import { grantCraftedPotion } from "./potion-item.js";
 import { applyEffectsToActor } from "./potion-consumption.js";
+import { buildEffect } from "./effect-data.js";
 import { PotionCraftingGame } from "./engine-potions.js";
 import { PotionCraftingApp } from "./app-potions.js";
 import { craftingAvailable, missingSummary } from "./dependencies.js";
@@ -294,6 +295,11 @@ export class WorkshopController {
       for (const e of g.effects) lines.push(`<em>Efecto adicional — ${e.appliedLabel ?? e.label}:</em> ${e.appliedText ?? e.text}`);
       for (const dw of g.drawbacks) lines.push(`<em>Inconveniente — ${dw.appliedLabel ?? dw.label}:</em> ${dw.appliedText ?? dw.text}`);
       for (const m of g.mishaps) lines.push(`<em>Percance — ${m.label}:</em> ${m.text}`);
+      // Lo que pasó con el objeto va también al chat. Hasta la 1.0.0 solo se
+      // avisaba con una notificación que desaparece en segundos: si la poción
+      // no llegaba a la ficha, el mensaje del chat parecía correcto y nadie se
+      // enteraba hasta abrir el inventario.
+      if (result.reason !== "failed") lines.push(craftResultChatLine(result, record.craftResult));
       ChatMessage.create({ content: lines.join("<br />") }).catch((e) =>
         console.error("Taller de Pociones | No se pudo publicar el resultado en el chat:", e)
       );
@@ -335,13 +341,15 @@ async function applyMishapStatuses(actor, g) {
   const pending = g.mishapStatuses ?? [];
   if (!actor || !pending.length) return;
 
-  const effects = pending.map((entry) => ({
-    name: `${entry.label} — ${entry.condition}`,
-    img: "icons/svg/poison.svg",
-    statuses: [...entry.statuses],
-    duration: entry.seconds ? { seconds: entry.seconds } : {},
-    description: `Percance durante la elaboración: ${entry.condition}.`,
-  }));
+  const effects = pending.map((entry) =>
+    buildEffect({
+      name: `${entry.label} — ${entry.condition}`,
+      img: "icons/svg/poison.svg",
+      statuses: entry.statuses,
+      seconds: entry.seconds,
+      description: `Percance durante la elaboración: ${entry.condition}.`,
+    })
+  );
 
   const ok = await applyEffectsToActor(actor, effects);
   if (ok) {
@@ -364,13 +372,22 @@ function describeCraftResult(result) {
     case "failed":
       return "La elaboración se echó a perder: no hay ninguna poción que añadir.";
     case "notFound":
-      return `No se encontró "${result.searched[0]}" en los compendios configurados, así que la poción no se ` +
-        `ha creado en la ficha. Añade el compendio que la contenga en "Compendios de origen".`;
+      return `No se encontró ${result.potionName ?? `"${result.searched?.[0]}"`} en el compendio del mundo ni en ` +
+        `los compendios configurados, así que la poción no se ha creado en la ficha. El GM puede añadirla a mano ` +
+        `y revisar "Compendios de origen".`;
     case "noActor":
       return "No se pudo encontrar la ficha del personaje para añadirle la poción.";
     default:
       return `No se pudo crear la poción en la ficha: ${result.error ?? "error desconocido"}.`;
   }
+}
+
+/** Línea del mensaje de chat que dice si la poción llegó a la ficha. */
+function craftResultChatLine(result, text) {
+  const safe = foundry.utils.escapeHTML?.(text) ?? text;
+  return result.created
+    ? `<strong>En la ficha:</strong> ${safe}`
+    : `<strong>⚠ No llegó a la ficha:</strong> ${safe}`;
 }
 
 function reportPortalError(err) {

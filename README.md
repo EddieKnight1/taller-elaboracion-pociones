@@ -125,10 +125,14 @@ lo que dicen las tablas al consumirla:
   una poción.
 - Un dado más o menos de curación o de daño (*Concentrada*, *Aguada*).
 - Curación o daño maximizados, sin tirar (*Certera*, dosis doble en rarezas altas).
-- Duración duplicada o a la mitad (*Persistente*, *Fugaz*).
-- Efectos activos para los puntos de golpe temporales (*Vigorizante*), las
-  condiciones (*Defectuosa* deja Envenenado), la velocidad (*Rígida*) y la
-  desventaja en Sigilo (*Llamativa*).
+- Duración duplicada o a la mitad (*Persistente*, *Fugaz*): la de la actividad
+  y la del efecto que aplica la poción.
+- Puntos de golpe temporales (*Vigorizante*): se suman a la ficha al beber, si
+  superan los que ya tienes (no se acumulan), y queda un recordatorio con la
+  duración.
+- Efectos activos para las condiciones (*Defectuosa* deja Envenenado), la
+  velocidad (*Rígida*) y la desventaja en Sigilo (*Llamativa*), en el formato
+  de Foundry 14.
 - Retirar condiciones al beber (*Purificante* quita Envenenado).
 
 Estos últimos los aplica el módulo directamente sobre quien consume la poción,
@@ -173,6 +177,13 @@ ningún otro.
   Asistente). Los asistentes y los jugadores lo pueden consultar.
 - La Poción de aliento de fuego no está en el SRD (es del DMG): solo entra si
   tienes un compendio que la traiga entre tus compendios de origen.
+- **Funciona con compendios traducidos** (Babele y similares). Cada poción se
+  busca primero por el `_id` que tiene en dnd5e, después por su identificador
+  de dnd5e y solo al final por el nombre, que es lo único que cambian las
+  traducciones. Si una poción no aparece, el informe de generación lo dice.
+- Si actualizas desde la 1.0.0 con una traducción activa y te falta alguna
+  poción (por ejemplo, la de leer la mente), pulsa **Actualizar** en este
+  menú: se añaden las que faltan y no se toca lo que ya tienes.
 
 También se puede lanzar desde la consola:
 `game.tallerPociones.generatePotionCompendium()`.
@@ -287,8 +298,12 @@ la lectura de pociones antiguas.
 - Solo funciona con actores de tipo "character" del sistema dnd5e.
 - El límite diario se guarda y comprueba en el cliente del jugador: alguien
   decidido a usar la consola podría saltárselo.
-- *De reflejo* sobre una poción con dos activaciones de acción adicional (la
-  Poción de aliento de fuego: beberla y exhalar) sube las dos a reacción.
+- *De reflejo* solo sube a reacción la actividad de **beber**. En una poción
+  con varias (la Poción de aliento de fuego: beberla y exhalar), la reconoce
+  porque es la que gasta la propia poción. Si no se puede saber cuál es, no se
+  toca ninguna y el resultado queda como "aplícalo a mano".
+- Los PG temporales de *Vigorizante* no desaparecen solos al terminar la hora:
+  el recordatorio de la ficha avisa de cuándo retirarlos.
 
 ## Créditos
 

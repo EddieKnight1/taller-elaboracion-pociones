@@ -1,4 +1,5 @@
 import { MODULE_ID as MODULE_FLAG } from "./module-id.js";
+import { buildEffect, change, skillDisadvantageChange } from "./effect-data.js";
 
 /**
  * Convierte los resultados de las tablas en cambios reales sobre el objeto
@@ -102,6 +103,52 @@ export function normalizeDrinkActivation(itemData, potion) {
   return changed;
 }
 
+/**
+ * La actividad de BEBER la poción.
+ *
+ * Casi todas las pociones tienen una sola actividad, pero alguna tiene más:
+ * la Poción de aliento de fuego tiene la de beber y la de exhalar. *De
+ * reflejo* solo debe subir a reacción la de beber; hasta la 1.0.0 subía todas
+ * y la de exhalar también acababa en reacción.
+ *
+ * Criterio, de más fiable a menos:
+ * 1. `potion.drinkActivity`: el id de la actividad, si el catálogo lo da (los
+ *    ids de actividad se conservan al clonar el objeto).
+ * 2. Si solo hay una actividad en acción o acción adicional, esa.
+ * 3. Si hay varias, la única que gasta usos o cantidad del propio objeto
+ *    (beberla la consume; exhalar gasta otra cosa o nada).
+ * 4. Si sigue sin estar claro, ninguna: el resultado queda como "aplícalo a
+ *    mano" en vez de tocar la actividad equivocada.
+ *
+ * @returns {{key: string, value: object}|null}
+ */
+export function drinkActivity(itemData, potion = null) {
+  const all = activitiesOf(itemData);
+  if (potion?.drinkActivity) {
+    const explicit = all.find(({ key, value }) => key === potion.drinkActivity || value?._id === potion.drinkActivity);
+    if (explicit) return explicit;
+  }
+  const candidates = all.filter(({ value }) => ["action", "bonus"].includes(value.activation?.type));
+  if (candidates.length === 1) return candidates[0];
+  if (candidates.length > 1) {
+    const consuming = candidates.filter(({ value }) => consumesOwnItem(value));
+    if (consuming.length === 1) return consuming[0];
+  }
+  return null;
+}
+
+/** ¿La actividad gasta usos o cantidad del propio objeto? */
+function consumesOwnItem(activity) {
+  const targets = activity?.consumption?.targets;
+  if (!Array.isArray(targets)) return false;
+  return targets.some((t) => ["itemUses", "material"].includes(t?.type) && !t?.target);
+}
+
+/** ¿La curación o el daño usan una fórmula personalizada? Entonces los dados no cuentan. */
+function usesCustomFormula(part) {
+  return part?.custom?.enabled === true;
+}
+
 const PATCHERS = {
   /**
    * "De reflejo": sube la poción de acción adicional a reacción.
@@ -112,19 +159,22 @@ const PATCHERS = {
    * compendio raro, una poción editada a mano), se baja a acción adicional y
    * el texto del resultado lo dice, para no prometer una reacción que no hay.
    */
-  bonusActivation(itemData, _auto, outcome) {
+  bonusActivation(itemData, _auto, outcome, potion) {
     let toBonus = false;
     let toReaction = false;
 
-    for (const { value } of activitiesOf(itemData)) {
-      const type = value.activation?.type;
-      if (type === "action") {
-        value.activation.type = "bonus";
-        toBonus = true;
-      } else if (type === "bonus") {
-        value.activation.type = reactionActivationType();
-        toReaction = true;
-      }
+    // Solo la actividad de beber (ver drinkActivity). Si no se sabe cuál es,
+    // no se toca nada y el resultado queda como manual.
+    const drink = drinkActivity(itemData, potion);
+    if (!drink) return false;
+    const value = drink.value;
+    const type = value.activation?.type;
+    if (type === "action") {
+      value.activation.type = "bonus";
+      toBonus = true;
+    } else if (type === "bonus") {
+      value.activation.type = reactionActivationType();
+      toReaction = true;
     }
 
     if (toBonus && !toReaction && outcome) {
@@ -139,7 +189,7 @@ const PATCHERS = {
     const activity = firstActivity(itemData, (a) => a.type === "heal" && a.healing);
     if (!activity) return false;
     const healing = activity.value.healing;
-    if (!Number.isFinite(healing.number)) return false;
+    if (usesCustomFormula(healing) || !Number.isFinite(healing.number)) return false;
     healing.number = Math.max(1, healing.number + auto.delta);
     return true;
   },
@@ -149,7 +199,7 @@ const PATCHERS = {
     const activity = firstActivity(itemData, (a) => Array.isArray(a.damage?.parts) && a.damage.parts.length);
     if (!activity) return false;
     const part = activity.value.damage.parts[0];
-    if (!Number.isFinite(part.number)) return false;
+    if (usesCustomFormula(part) || !Number.isFinite(part.number)) return false;
     part.number = Math.max(1, part.number + auto.delta);
     return true;
   },
@@ -160,7 +210,7 @@ const PATCHERS = {
     if (!activity) return false;
     const healing = activity.value.healing;
     const sides = Number(String(healing.denomination ?? "").replace(/\D/g, ""));
-    if (!Number.isFinite(healing.number) || !sides) return false;
+    if (usesCustomFormula(healing) || !Number.isFinite(healing.number) || !sides) return false;
     // Se sustituyen los dados por su valor máximo, conservando el bono fijo.
     const flat = healing.number * sides;
     healing.number = 0;
@@ -175,7 +225,7 @@ const PATCHERS = {
     if (!activity) return false;
     const part = activity.value.damage.parts[0];
     const sides = Number(String(part.denomination ?? "").replace(/\D/g, ""));
-    if (!Number.isFinite(part.number) || !sides) return false;
+    if (usesCustomFormula(part) || !Number.isFinite(part.number) || !sides) return false;
     const flat = part.number * sides;
     part.number = 0;
     part.denomination = null;
@@ -183,15 +233,36 @@ const PATCHERS = {
     return true;
   },
 
-  /** Duplica o reduce a la mitad la duración de la actividad. */
+  /**
+   * Duplica o reduce a la mitad la duración.
+   *
+   * Hay que tocar dos sitios. dnd5e 6.1.2 (`getAppliedEffectChanges`, en
+   * module/documents/activity/mixin.mjs) solo usa la duración de la actividad
+   * para el efecto que aplica si el propio Active Effect no trae duración, y
+   * todas las pociones de 2024 la traen (3600 s). Hasta la 1.0.0 solo se
+   * cambiaba la de la actividad, así que *Persistente* y *Fugaz* se
+   * anunciaban como aplicados y el efecto seguía durando 1 hora.
+   */
   durationScale(itemData, auto) {
     let changed = false;
+    const scale = (current) => Math.max(1, Math.round(current * auto.factor));
     for (const { value } of activitiesOf(itemData)) {
       const duration = value.duration;
       const current = Number(duration?.value);
       if (!Number.isFinite(current) || current <= 0) continue;
-      duration.value = Math.max(1, Math.round(current * auto.factor));
+      duration.value = String(scale(current));
       changed = true;
+    }
+    for (const effect of Array.isArray(itemData.effects) ? itemData.effects : []) {
+      const duration = effect?.duration;
+      const current = Number(duration?.value);
+      if (Number.isFinite(current) && current > 0) {
+        duration.value = scale(current);
+        changed = true;
+      } else if (Number.isFinite(duration?.seconds) && duration.seconds > 0) {
+        duration.seconds = scale(duration.seconds);
+        changed = true;
+      }
     }
     return changed;
   },
@@ -201,85 +272,59 @@ const PATCHERS = {
 /*  Efectos activos que aplica la poción a quien la consume            */
 /* ------------------------------------------------------------------ */
 
-function baseEffect({ name, icon, seconds, description }) {
-  return {
-    name,
-    img: icon ?? "icons/svg/aura.svg",
-    description: description ?? "",
-    disabled: false,
-    duration: seconds ? { seconds } : {},
-    changes: [],
-    statuses: [],
-    flags: { [MODULE_FLAG]: { fromCrafting: true } },
-  };
-}
-
-const MODES = () => CONST.ACTIVE_EFFECT_MODES;
-
 const EFFECT_BUILDERS = {
-  /** Puntos de golpe temporales, con la cifra ya tirada al elaborar. */
+  /**
+   * Puntos de golpe temporales, con la cifra ya tirada al elaborar.
+   *
+   * No llevan un cambio sobre `hp.temp`: un Active Effect que fija esa cifra
+   * la vuelve a poner en cada preparación de datos y los PG temporales no
+   * bajan al recibir daño (así pasaba en la 1.0.0). La cifra va en
+   * `onConsume.tempHp` y se suma a la ficha al beber; el efecto queda como
+   * recordatorio con su duración.
+   */
   tempHp(auto, ctx) {
     const value = ctx.rolledValue;
     if (!Number.isFinite(value)) return null;
-    const effect = baseEffect({
+    return buildEffect({
       name: `${ctx.label} (+${value} PG temporales)`,
-      icon: "icons/svg/heal.svg",
+      img: "icons/svg/heal.svg",
       seconds: auto.seconds,
-      description: `Otorga ${value} puntos de golpe temporales.`,
+      description: `Otorga ${value} puntos de golpe temporales. Al terminar, si quedan, retíralos a mano.`,
+      flags: { tempHp: value },
     });
-    effect.changes.push({
-      key: "system.attributes.hp.temp",
-      mode: MODES().UPGRADE,
-      value: String(value),
-      priority: 20,
-    });
-    return effect;
   },
 
   /** Una condición estándar (Envenenado, Cegado…). */
   status(auto, ctx) {
-    const effect = baseEffect({
+    return buildEffect({
       name: ctx.label,
-      icon: "icons/svg/poison.svg",
+      img: "icons/svg/poison.svg",
       seconds: auto.seconds,
       description: ctx.text,
+      statuses: auto.statuses,
     });
-    effect.statuses = [...auto.statuses];
-    return effect;
   },
 
   /** Penalizador de velocidad. */
   speedPenalty(auto, ctx) {
-    const effect = baseEffect({
+    return buildEffect({
       name: ctx.label,
-      icon: "icons/svg/downgrade.svg",
+      img: "icons/svg/downgrade.svg",
       seconds: auto.seconds,
       description: ctx.text,
+      changes: [change("system.attributes.movement.speeds.walk", "add", -auto.feet, 20)],
     });
-    effect.changes.push({
-      key: "system.attributes.movement.walk",
-      mode: MODES().ADD,
-      value: String(-auto.feet),
-      priority: 20,
-    });
-    return effect;
   },
 
-  /** Desventaja en una habilidad concreta (bandera de tiradas de dnd5e). */
+  /** Desventaja en una habilidad concreta (modo de tirada de dnd5e 6). */
   skillDisadvantage(auto, ctx) {
-    const effect = baseEffect({
+    return buildEffect({
       name: ctx.label,
-      icon: "icons/svg/downgrade.svg",
+      img: "icons/svg/downgrade.svg",
       seconds: auto.seconds,
       description: ctx.text,
+      changes: [skillDisadvantageChange(auto.skill)],
     });
-    effect.changes.push({
-      key: `flags.dnd5e.disadvantage.skill.${auto.skill}`,
-      mode: MODES().OVERRIDE,
-      value: "1",
-      priority: 20,
-    });
-    return effect;
   },
 
   /**
@@ -289,9 +334,9 @@ const EFFECT_BUILDERS = {
    * en la ficha y con un cronómetro, en vez de olvidarse.
    */
   marker(auto, ctx) {
-    return baseEffect({
+    return buildEffect({
       name: `${ctx.label} (recordatorio)`,
-      icon: auto.icon,
+      img: auto.icon,
       seconds: auto.seconds,
       description: ctx.text,
     });
@@ -313,12 +358,13 @@ const EXHAUSTION = "exhaustion";
  * @param {object[]} outcomes - Efectos e inconvenientes ya resueltos.
  * @returns {{applied: string[], manual: string[], effects: object[]}}
  */
-export function automateOutcomes(itemData, outcomes) {
+export function automateOutcomes(itemData, outcomes, potion = null) {
   const applied = [];
   const manual = [];
   const effects = [];
   const removeStatuses = [];
   let exhaustion = 0;
+  let tempHp = 0;
 
   for (const outcome of outcomes) {
     const auto = outcome.auto;
@@ -353,7 +399,7 @@ export function automateOutcomes(itemData, outcomes) {
 
     try {
       if (PATCHERS[auto.type]) {
-        if (PATCHERS[auto.type](itemData, auto, outcome)) applied.push(outcome.label);
+        if (PATCHERS[auto.type](itemData, auto, outcome, potion)) applied.push(outcome.label);
         else manual.push(outcome.label);
         continue;
       }
@@ -361,6 +407,9 @@ export function automateOutcomes(itemData, outcomes) {
       if (EFFECT_BUILDERS[auto.type]) {
         const effect = EFFECT_BUILDERS[auto.type](auto, ctx);
         if (effect) {
+          // Los PG temporales se aplican directamente al beber (ver tempHp).
+          const temp = effect.flags?.[MODULE_FLAG]?.tempHp;
+          if (Number.isFinite(temp)) tempHp = Math.max(tempHp, temp);
           effects.push(effect);
           applied.push(outcome.label);
         } else {
@@ -378,12 +427,15 @@ export function automateOutcomes(itemData, outcomes) {
 
   // Todo lo que debe pasarle a quien beba la poción se guarda como datos en
   // el propio objeto. potion-consumption.js lo lee y lo aplica al usarlo.
+  // Los PG temporales no se acumulan (SRD 5.2.1): si salen dos resultados que
+  // los dan, cuenta el mayor.
   const onConsume = {
     effects,
     removeStatuses: [...new Set(removeStatuses)],
     exhaustion,
+    tempHp,
   };
-  if (effects.length || onConsume.removeStatuses.length || exhaustion) {
+  if (effects.length || onConsume.removeStatuses.length || exhaustion || tempHp) {
     foundry.utils.setProperty(itemData, `flags.${MODULE_FLAG}.onConsume`, onConsume);
   }
 

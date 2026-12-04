@@ -40,14 +40,8 @@ function normalize(text) {
  * 1. Primero en el compendio de pociones del mundo, si el GM lo ha generado
  *    (ver world-compendium.js). Ahí se busca por la bandera del catálogo y no
  *    por nombre, para que el GM pueda renombrar la poción sin romper nada.
- * 2. Después en los compendios configurados, en orden, por nombre: gana el
- *    primero que la tenga.
- *
- * Si un mismo compendio tiene dos objetos con el mismo nombre (dnd5e 6 trae
- * dos "Potion of Healing" en `equipment24`: la del DMG y la del equipo de
- * aventurero del PHB), se prefiere la que sea una poción mágica con rareza, y
- * a igualdad la de `_id` menor, para que la elección no dependa del orden en
- * que llegue el índice.
+ * 2. Después en los compendios configurados, en orden: gana el primero que la
+ *    tenga (ver findSourceInPacks).
  * @returns {Promise<Item|null>}
  */
 export async function findSourceItem(potion) {
@@ -56,30 +50,84 @@ export async function findSourceItem(potion) {
   return findSourceInPacks(potion);
 }
 
-/** Paso 2 de findSourceItem: solo los compendios configurados, por nombre. */
+/**
+ * Paso 2 de findSourceItem: solo los compendios configurados.
+ *
+ * Dentro de cada compendio se prueba, por este orden, el `_id` conocido
+ * (`sourceIds`), el `system.identifier` (`identifiers`) y por último el nombre
+ * (`srdNames`). El nombre va el último porque es lo único que cambian las
+ * traducciones de compendios: con una traducción activa, el índice de
+ * `dnd5e.equipment24` llama a la Poción de leer la mente "Poción de lectura de
+ * mentes", y la búsqueda solo por nombre no la encontraba (bug de la 1.0.0).
+ *
+ * El orden de los compendios se respeta: no se mira el segundo hasta haber
+ * probado las tres pistas en el primero, porque el orden es lo que decide el
+ * GM en "Compendios de origen".
+ *
+ * Si un mismo compendio tiene dos objetos que encajan (dnd5e 6 trae dos
+ * "Potion of Healing" en `equipment24`, la del DMG y la del equipo de
+ * aventurero del PHB, y las dos con el mismo identificador), se prefiere la
+ * que sea una poción mágica con rareza, y a igualdad la de `_id` menor, para
+ * que la elección no dependa del orden en que llegue el índice.
+ * @returns {Promise<Item|null>}
+ */
 export async function findSourceInPacks(potion) {
-  const wanted = potion.srdNames.map(normalize);
   for (const pack of searchPacks()) {
     let index;
     try {
-      index = await pack.getIndex({ fields: ["system.rarity", "system.type.value"] });
+      index = await pack.getIndex({ fields: ["system.rarity", "system.type.value", "system.identifier"] });
     } catch (err) {
       console.warn(`Taller de Pociones | No se pudo leer el índice de ${pack.collection}:`, err);
       continue;
     }
-    // El orden de srdNames es el de preferencia: se prueba nombre a nombre.
-    for (const name of wanted) {
-      const matches = index.filter((e) => normalize(e.name) === name);
-      if (!matches.length) continue;
-      const entry = matches.sort(preferMagicPotion)[0];
+    for (const entry of candidateEntries(potion, pack.collection, index)) {
       try {
-        return await pack.getDocument(entry._id);
+        const doc = await pack.getDocument(entry._id);
+        if (doc) return doc;
       } catch (err) {
         console.warn(`Taller de Pociones | No se pudo cargar ${entry.name} de ${pack.collection}:`, err);
       }
     }
   }
   return null;
+}
+
+/**
+ * Entradas del índice que encajan con la poción, de la pista más fiable a la
+ * menos. Función pura (sin Foundry) para poder probarla con índices reales.
+ * @param {object} potion - Entrada del catálogo.
+ * @param {string} collection - Id del compendio (p. ej. "dnd5e.equipment24").
+ * @param {Iterable<object>} index - Entradas del índice del compendio.
+ * @returns {object[]}
+ */
+export function candidateEntries(potion, collection, index) {
+  const entries = [...(index ?? [])];
+  const found = [];
+  const push = (entry) => {
+    if (entry && !found.includes(entry)) found.push(entry);
+  };
+
+  // 1. Por `_id`.
+  const knownId = potion.sourceIds?.[collection];
+  if (knownId) push(entries.find((e) => e._id === knownId));
+
+  // 2. Por `system.identifier`.
+  for (const identifier of potion.identifiers ?? []) {
+    entries
+      .filter((e) => e.system?.identifier === identifier)
+      .sort(preferMagicPotion)
+      .forEach(push);
+  }
+
+  // 3. Por nombre. El orden de srdNames es el de preferencia.
+  for (const name of (potion.srdNames ?? []).map(normalize)) {
+    entries
+      .filter((e) => normalize(e.name) === name)
+      .sort(preferMagicPotion)
+      .forEach(push);
+  }
+
+  return found;
 }
 
 /** Orden de preferencia entre homónimos de un mismo compendio. */
@@ -165,7 +213,7 @@ export async function grantCraftedPotion(actor, craftGame) {
 
   const source = await findSourceItem(potion);
   if (!source) {
-    return { created: false, reason: "notFound", searched: potion.srdNames };
+    return { created: false, reason: "notFound", searched: potion.srdNames, potionName: potion.name };
   }
 
   const data = source.toObject();
@@ -188,7 +236,7 @@ export async function grantCraftedPotion(actor, craftGame) {
   // escribe la descripción, que ya sabe qué quedó automatizado y qué no.
   const outcomes = [...craftGame.effects, ...craftGame.drawbacks];
   const automation = getSetting("automatePotionEffects")
-    ? automateOutcomes(data, outcomes)
+    ? automateOutcomes(data, outcomes, potion)
     : { applied: [], manual: outcomes.map((o) => o.label), effects: [] };
 
   // El precio se fija a partir del coste de elaboración, NO se hereda del
