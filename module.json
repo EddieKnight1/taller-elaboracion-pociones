@@ -2,7 +2,7 @@
   "id": "taller-elaboracion-pociones",
   "title": "El Taller de Elaboración de Pociones",
   "description": "Elaboración de pociones para D&D 5e: elige una poción, paga los ingredientes y supera un desafío de habilidades de tres rondas. Lo que salga en las tablas acaba en el objeto, con los efectos automatizados sobre la ficha. Se separó de La Taberna de las Apuestas en su versión 1.3.0. Requiere Midi-QOL y DAE.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371",

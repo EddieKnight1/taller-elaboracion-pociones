@@ -1,6 +1,6 @@
 import { MODULE_ID, TEMPLATE_PATH } from "./module-id.js";
-import { POTIONS } from "./potions-catalog.js";
-import { findSourceInPacks } from "./potion-item.js";
+import { effectivePotions } from "./potion-config.js";
+import { findCatalogSource } from "./potion-item.js";
 import { normalizeDrinkActivation } from "./potion-automation.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -19,7 +19,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
  * - Su id es `world.taller-pociones`, que no depende del id del módulo. Una
  *   referencia por UUID a sus pociones sobrevive a renombrar o partir módulos.
  * - Lo que el GM edite ahí no se machaca al actualizar el módulo. Es la base
- *   del futuro editor de pociones (backlog 1.3.0, punto 6).
+ *   del editor de pociones (1.0.2), que además puede fijar otro origen.
  * - El contenido sale del dnd5e instalado en cada mesa: no redistribuimos nada.
  *
  * Regenerarlo es seguro: cada poción lleva en una bandera su id del catálogo y
@@ -51,7 +51,13 @@ export async function findInWorldCompendium(potion) {
   try {
     const index = await pack.getIndex({ fields: [`flags.${MODULE_ID}.catalog`] });
     const entry = index.find((e) => e.flags?.[MODULE_ID]?.catalog?.id === potion.id);
-    return entry ? await pack.getDocument(entry._id) : null;
+    if (!entry) return null;
+    // Si el GM ha fijado en el editor otro objeto de origen y el compendio
+    // todavía guarda la copia del anterior, esa copia ya no vale: se usa el
+    // origen nuevo hasta que se pulse "Actualizar".
+    const storedSource = entry.flags?.[MODULE_ID]?.catalog?.sourceUuid;
+    if (potion.sourceUuid && storedSource && storedSource !== potion.sourceUuid) return null;
+    return await pack.getDocument(entry._id);
   } catch (err) {
     console.warn("Taller de Pociones | No se pudo leer el compendio del mundo:", err);
     return null;
@@ -171,7 +177,10 @@ export async function generatePotionCompendium({ force = false } = {}) {
       if (id) byCatalogId.set(id, doc);
     }
 
-    for (const potion of POTIONS) {
+    // Las pociones activas, con lo editado por el GM: las creadas en el editor
+    // también entran, y las desactivadas no se generan (las que ya estén en el
+    // compendio se dejan como están).
+    for (const potion of effectivePotions({ includeDisabled: false })) {
       try {
         await syncOne(pack, potion, byCatalogId.get(potion.id) ?? null, { force, report });
       } catch (err) {
@@ -188,13 +197,23 @@ export async function generatePotionCompendium({ force = false } = {}) {
 }
 
 async function syncOne(pack, potion, current, { force, report }) {
-  const source = await findSourceInPacks(potion);
+  const source = await findCatalogSource(potion);
   if (!source) {
     report.notFound.push(potion.name);
     return;
   }
 
-  if (current && !force) {
+  // Un origen que es el propio compendio del mundo no se clona sobre sí mismo.
+  if (source.pack === pack.collection) {
+    report.unchanged.push(current?.name ?? potion.name);
+    return;
+  }
+
+  // El GM ha cambiado el objeto de origen en el editor: la copia que hay
+  // se rehace aunque la hubiera editado, porque es de otro objeto.
+  const changedSource = !!current && current.getFlag(MODULE_ID, "catalog")?.sourceUuid !== source.uuid && !!potion.sourceUuid;
+
+  if (current && !force && !changedSource) {
     const stored = current.getFlag(MODULE_ID, "catalog")?.hash;
     if (stored && !matchesHash(stored, current)) {
       report.keptEdited.push(current.name);
@@ -216,7 +235,7 @@ async function syncOne(pack, potion, current, { force, report }) {
   // última generación, el origen no ha cambiado y no hay nada que hacer.
   const sourceHash = contentHash(data);
   const storedSource = current?.getFlag(MODULE_ID, "catalog")?.sourceHash;
-  if (current && !force && (storedSource === sourceHash || storedSource === legacyContentHash(data))) {
+  if (current && !force && !changedSource && (storedSource === sourceHash || storedSource === legacyContentHash(data))) {
     report.unchanged.push(current.name);
     return;
   }
@@ -294,7 +313,7 @@ export class PotionCompendiumMenu extends HandlebarsApplicationMixin(Application
       packId: PACK_ID,
       label: PACK_LABEL,
       count,
-      total: POTIONS.length,
+      total: effectivePotions({ includeDisabled: false }).length,
       canGenerate: isFullGamemaster(),
       busy: !!this._busy,
     };

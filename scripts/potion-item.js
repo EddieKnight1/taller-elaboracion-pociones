@@ -47,6 +47,29 @@ function normalize(text) {
 export async function findSourceItem(potion) {
   const fromWorld = await findInWorldCompendium(potion);
   if (fromWorld) return fromWorld;
+  return findCatalogSource(potion);
+}
+
+/**
+ * El objeto de origen de una poción SIN mirar el compendio del mundo: el que
+ * el GM haya fijado en el editor (arrastrándolo, `sourceUuid`) y, si no hay o
+ * ya no existe, la búsqueda en los compendios configurados. Lo usan también
+ * la generación del compendio del mundo y el editor.
+ * @returns {Promise<Item|null>}
+ */
+export async function findCatalogSource(potion) {
+  if (potion?.sourceUuid) {
+    try {
+      const doc = await fromUuid(potion.sourceUuid);
+      if (doc?.documentName === "Item" || doc instanceof Item) return doc;
+    } catch (err) {
+      console.warn(`Taller de Pociones | No se pudo cargar el origen fijado de ${potion.name} (${potion.sourceUuid}):`, err);
+    }
+    console.warn(
+      `Taller de Pociones | El objeto de origen fijado para ${potion.name} ya no existe ` +
+        `(${potion.sourceUuid}); se busca en los compendios configurados.`
+    );
+  }
   return findSourceInPacks(potion);
 }
 

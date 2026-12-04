@@ -1,0 +1,178 @@
+<div class="taller-settings-section taller-potion-editor">
+  <div class="section-scroll">
+    {{#unless canEdit}}
+      <p class="taller-readonly"><i class="fa-solid fa-lock"></i> Solo un usuario con rol <strong>Gamemaster</strong> puede cambiar las pociones.</p>
+    {{/unless}}
+    {{#if notes.length}}
+      <ul class="taller-notes">
+        {{#each notes}}<li><i class="fa-solid fa-circle-info"></i> {{this}}</li>{{/each}}
+      </ul>
+    {{/if}}
+
+    <fieldset>
+      <legend>Propiedades</legend>
+      <div class="taller-grid">
+        <label>Nombre <input type="text" data-prop="name" value="{{p.name}}" /></label>
+        <label>Categoría (decide las tablas)
+          <select data-prop="category" data-rerender>{{#each categoryOptions}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}</select>
+        </label>
+        <label>Rareza
+          <select data-prop="rarity" data-rerender>{{#each rarityOptions}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}</select>
+        </label>
+        <label>CD (vacía: {{dcPlaceholder}}, la de la rareza)
+          <input type="number" min="1" max="40" step="1" data-prop="dc" data-rerender value="{{p.dc}}" placeholder="{{dcPlaceholder}}" />
+        </label>
+        <label>Coste de elaboración en gp (vacío: {{costPlaceholder}})
+          <input type="number" min="0" step="any" data-prop="cost" data-rerender value="{{p.cost}}" placeholder="{{costPlaceholder}}" />
+        </label>
+        <label>Tipo de daño (percance «Explosión»)
+          <input type="text" data-prop="damageType" value="{{p.damageType}}" placeholder="contundente" />
+        </label>
+      </div>
+      <label class="taller-wide">Descripción breve (la ve el jugador al elaborarla)
+        <input type="text" data-prop="blurb" value="{{p.blurb}}" />
+      </label>
+      {{#if sourceRarityNote}}<p class="taller-warning"><i class="fa-solid fa-triangle-exclamation"></i> {{sourceRarityNote}}</p>{{/if}}
+
+      <div class="taller-source" data-drop="source">
+        <span class="source-label">Objeto de origen <em>(arrastra aquí un objeto para cambiarlo)</em></span>
+        {{#if p.sourceUuid}}
+          <span class="source-uuid"><i class="fa-solid fa-flask"></i> <code>{{p.sourceUuid}}</code></span>
+          <button type="button" class="icon-button" data-action="open-source" data-tooltip="Abrir el objeto"><i class="fa-solid fa-up-right-from-square"></i></button>
+        {{else}}
+          <span class="source-uuid">{{#if custom}}<strong>Falta: arrastra un objeto.</strong>{{else}}Se busca en el compendio del mundo y en los compendios de origen.{{/if}}</span>
+        {{/if}}
+      </div>
+
+      <div class="taller-checks">
+        <label><input type="checkbox" data-prop="hasDice" data-rerender {{#if p.hasDice}}checked{{/if}} /> Su efecto se tira con dados</label>
+        <label><input type="checkbox" data-prop="noDrink" data-rerender {{#if p.noDrink}}checked{{/if}} /> No se bebe (aceites)</label>
+        <label><input type="checkbox" data-prop="enabled" {{#if p.enabled}}checked{{/if}} /> Se puede elaborar</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Resultados según los aciertos <span class="taller-tag">reglas comunes · CD {{effectiveDc}} · {{effectiveCost}} gp</span></legend>
+      <table class="taller-matrix">
+        <thead><tr><th>Rondas 1 · 2 · 3</th><th>Calidad</th><th>Efectos</th><th>Inconvenientes</th><th>Percances</th><th>Precio de venta</th></tr></thead>
+        <tbody>
+          {{#each matrix}}
+            <tr class="{{#if this.failed}}is-failed{{/if}}">
+              <td class="marks">{{#each this.marks}}{{#if this.ok}}<i class="fa-solid fa-check ok" data-tooltip="Acierto" aria-label="Acierto"></i>{{else}}<i class="fa-solid fa-xmark ko" data-tooltip="Fallo" aria-label="Fallo"></i>{{/if}} {{/each}}</td>
+              <td>{{this.qualityLabel}}</td>
+              <td>{{#if this.failed}}—{{else}}{{this.effects}}{{/if}}</td>
+              <td>{{#if this.failed}}—{{else}}{{this.drawbacks}}{{/if}}</td>
+              <td>{{this.mishaps}}{{#if this.failed}} (sin poción){{/if}}</td>
+              <td>{{this.price}}</td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+      <p class="hint">
+        Acertar la Preparación da +2 a la Elaboración. Fallar la Elaboración tira un percance (1d6); si sale
+        «Mezcla inestable», la poción arrastra un inconveniente más. Precio = coste × calidad (débil 0,5,
+        estándar 1, perfecta 2,5) × reventa ({{resaleFactor}}).
+      </p>
+    </fieldset>
+
+    {{#each tables}}
+      <fieldset class="taller-table-block">
+        <legend>{{this.title}} <span class="taller-tag">1d{{this.die}}</span></legend>
+        <div class="table-source">
+          <select data-action="table-mode" data-kind="{{this.kind}}" {{#unless @root.canEdit}}disabled{{/unless}}>
+            <option value="category" {{#unless this.own}}selected{{/unless}}>Tabla de {{this.categoryLabel}} (compartida)</option>
+            <option value="own" {{#if this.own}}selected{{/if}}>Tabla propia de esta poción</option>
+          </select>
+          {{#unless this.own}}
+            <span class="hint">Cambiarla afecta también a las otras {{this.sharedWith}} pociones de {{this.categoryLabel}}.</span>
+            {{#if @root.canEdit}}<button type="button" class="link-button" data-action="restore-table" data-kind="{{this.kind}}"><i class="fa-solid fa-rotate-left"></i> Tabla del módulo</button>{{/if}}
+          {{/unless}}
+        </div>
+        <table class="taller-outcomes">
+          <thead><tr><th class="col-roll">d{{this.die}}</th><th class="col-label">Nombre</th><th>Texto en el objeto (para esta poción)</th><th class="col-auto">Automatización</th><th class="col-actions"></th></tr></thead>
+          <tbody>
+            {{#each this.rows}}
+              <tr class="{{#if this.editing}}is-editing{{/if}}">
+                <td>{{this.roll}}</td>
+                <td>{{this.label}}{{#if this.variantUsed}} <span class="taller-tag" data-tooltip="Esta poción usa una variante de la entrada">variante</span>{{/if}}</td>
+                <td>{{this.text}}</td>
+                <td>{{#if this.auto}}<span class="taller-auto">{{this.auto}}</span>{{else}}<span class="taller-auto is-manual">solo texto</span>{{/if}}</td>
+                <td class="row-actions">
+                  {{#if @root.canEdit}}
+                    <button type="button" class="icon-button" data-action="move-entry" data-kind="{{../kind}}" data-index="{{this.index}}" data-dir="-1" data-tooltip="Subir"><i class="fa-solid fa-arrow-up"></i></button>
+                    <button type="button" class="icon-button" data-action="move-entry" data-kind="{{../kind}}" data-index="{{this.index}}" data-dir="1" data-tooltip="Bajar"><i class="fa-solid fa-arrow-down"></i></button>
+                    <button type="button" class="icon-button" data-action="edit-entry" data-kind="{{../kind}}" data-index="{{this.index}}" data-tooltip="Editar"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="icon-button" data-action="remove-entry" data-kind="{{../kind}}" data-index="{{this.index}}" data-tooltip="Quitar"><i class="fa-solid fa-trash"></i></button>
+                  {{/if}}
+                </td>
+              </tr>
+              {{#if this.form}}
+                <tr class="taller-entry-row">
+                  <td colspan="5">
+                    <div class="taller-entry-form">
+                      {{#each this.form.blocks}}
+                        <div class="entry-block" data-block="{{this.key}}">
+                          {{#if this.optional}}
+                            <label class="variant-toggle"><input type="checkbox" data-entry-field="enabled" data-rerender {{#if this.enabled}}checked{{/if}} /> Variante: {{this.title}}</label>
+                          {{else}}
+                            <div class="block-title">{{this.title}}</div>
+                          {{/if}}
+                          {{#if this.enabled}}
+                            <div class="taller-grid">
+                              <label>Nombre{{#if this.optional}} (vacío: el de arriba){{/if}} <input type="text" data-entry-field="label" value="{{this.label}}" /></label>
+                              <label>Automatización
+                                <select data-entry-field="type" data-rerender>{{#each this.typeOptions}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}</select>
+                              </label>
+                              {{#each this.params}}
+                                <label>{{this.label}}
+                                  {{#if this.isSelect}}
+                                    <select data-entry-field="param" data-param="{{this.key}}">{{#each this.options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}</select>
+                                  {{else if this.isNumber}}
+                                    <input type="number" step="{{this.step}}" data-entry-field="param" data-param="{{this.key}}" value="{{this.value}}" />
+                                  {{else}}
+                                    <input type="text" data-entry-field="param" data-param="{{this.key}}" value="{{this.value}}" />
+                                  {{/if}}
+                                </label>
+                              {{/each}}
+                            </div>
+                            {{#if this.nested}}<p class="hint">Lleva dentro otra variante ({{this.nested}}) que se conserva al guardar; se edita solo desde el código.</p>{{/if}}
+                            <label class="taller-wide">Texto{{#if this.optional}} (vacío: el de arriba){{/if}}
+                              <textarea rows="2" data-entry-field="text">{{this.text}}</textarea>
+                            </label>
+                          {{/if}}
+                        </div>
+                      {{/each}}
+                      <p class="hint">En el texto, <code>{tempHp}</code> se cambia por lo que salga en la tirada de los puntos de golpe temporales. Una variante sin automatización no hereda la del resultado.</p>
+                      <div class="entry-buttons"><button type="button" data-action="done-entry"><i class="fa-solid fa-check"></i> Hecho</button></div>
+                    </div>
+                  </td>
+                </tr>
+              {{/if}}
+            {{/each}}
+          </tbody>
+        </table>
+        {{#if @root.canEdit}}
+          <p class="hint"><button type="button" class="link-button" data-action="add-entry" data-kind="{{this.kind}}"><i class="fa-solid fa-plus"></i> Añadir resultado</button> El dado es el número de resultados de la tabla.</p>
+        {{/if}}
+      </fieldset>
+    {{/each}}
+
+    <fieldset class="taller-mishaps">
+      <legend>Percances (1d6, comunes a todas las pociones)</legend>
+      <p>{{mishaps}}</p>
+    </fieldset>
+  </div>
+
+  {{#if canEdit}}
+    <footer class="menu-buttons">
+      {{#if custom}}
+        <button type="button" data-action="delete"><i class="fa-solid fa-trash"></i> {{#if isNew}}Descartar{{else}}Borrar poción{{/if}}</button>
+      {{else}}
+        <button type="button" data-action="reset"><i class="fa-solid fa-rotate-left"></i> Restablecer esta poción</button>
+      {{/if}}
+      <span class="footer-spacer"></span>
+      <button type="button" data-action="cancel">Cancelar</button>
+      <button type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+    </footer>
+  {{/if}}
+</div>

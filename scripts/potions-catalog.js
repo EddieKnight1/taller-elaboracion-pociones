@@ -35,8 +35,6 @@
  * daño contundente.
  */
 
-import { getSetting } from "./settings.js";
-
 export const CATEGORIES = {
   CUR: "Curación",
   MEJ: "Mejora",
@@ -47,8 +45,9 @@ export const CATEGORIES = {
 
 /**
  * Rarezas, con su CD de elaboración y el ajuste del mundo que guarda su
- * coste. La CD es fija (es la dificultad intrínseca de la receta); el coste
- * lo puede cambiar el GM en los ajustes del módulo.
+ * coste. Son los valores por defecto de cada poción: desde la 1.0.2 el GM
+ * puede fijar otra CD u otro coste para una poción concreta en el editor
+ * (ver potionDc y potionCost en potion-config.js).
  */
 export const RARITIES = {
   common: { label: "Común", dc: 10, costSetting: "potionCostCommon" },
@@ -244,32 +243,9 @@ export const POTIONS = [
 ];
 
 /**
- * Opciones para el desplegable del taller, agrupadas por categoría y con el
- * coste ya resuelto desde los ajustes. Cualquier juego de elaboración futuro
- * (comida, armas, armaduras) expondrá una función equivalente.
+ * Entrada del catálogo DEL CÓDIGO, sin lo que el GM haya editado. Para la
+ * poción tal como se usa en la mesa, ver getEffectivePotion (potion-config.js).
  */
-export function potionChoices() {
-  return potionsGrouped().map((group) => ({
-    groupLabel: group.categoryLabel,
-    options: group.potions.map((p) => {
-      const rarity = RARITIES[p.rarity];
-      return {
-        id: p.id,
-        label: `${p.name} — ${rarity.label} · CD ${rarity.dc} · ${getSetting(rarity.costSetting)} gp`,
-      };
-    }),
-  }));
-}
-
 export function getPotion(id) {
   return POTIONS.find((p) => p.id === id);
-}
-
-/** Pociones agrupadas por categoría, para pintar el desplegable del portal. */
-export function potionsGrouped() {
-  return Object.entries(CATEGORIES).map(([key, label]) => ({
-    category: key,
-    categoryLabel: label,
-    potions: POTIONS.filter((p) => p.category === key),
-  }));
 }

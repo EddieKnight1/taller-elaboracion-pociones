@@ -1,5 +1,5 @@
 import { getSetting } from "./settings.js";
-import { RARITIES } from "./potions-catalog.js";
+import { potionCost } from "./potion-config.js";
 
 /**
  * Precio de la poción elaborada.
@@ -43,8 +43,10 @@ export function craftedPrice(craftGame) {
   // Factor 0 = "no toques el precio": el objeto conserva el del compendio.
   if (!Number.isFinite(factor) || factor <= 0) return null;
 
-  const rarity = RARITIES[craftGame.potion.rarity];
-  const cost = Number(getSetting(rarity?.costSetting));
+  // El coste es el que se cobró de verdad (wagerCp, en cp). Desde la 1.0.2
+  // puede ser el de la poción y no el de su rareza (editor de pociones).
+  const paid = Number(craftGame.wagerCp) / 100;
+  const cost = Number.isFinite(paid) && paid >= 0 ? paid : Number(potionCost(craftGame.potion));
   if (!Number.isFinite(cost) || cost < 0) return null;
 
   const quality = QUALITY_MULTIPLIER[craftGame.quality] ?? 1;

@@ -3,7 +3,7 @@ import { MODULE_ID, TEMPLATE_PATH } from "./module-id.js";
 import { getSetting } from "./settings.js";
 import { getRemainingCraftsToday, getDailyCraftLimit, registerCraftDone } from "./daily-limit.js";
 import { myPlayableActors } from "./actor-access.js";
-import { RARITIES, getPotion, potionChoices } from "./potions-catalog.js";
+import { getEffectivePotion, potionChoices, potionDc, potionCost, effectiveTables } from "./potion-config.js";
 import { getRoundSkills, craftingSkillBonuses } from "./crafting-skills.js";
 import { getSaveBonus } from "./dnd5e-actor.js";
 import { grantCraftedPotion } from "./potion-item.js";
@@ -12,6 +12,7 @@ import { buildEffect } from "./effect-data.js";
 import { PotionCraftingGame } from "./engine-potions.js";
 import { PotionCraftingApp } from "./app-potions.js";
 import { craftingAvailable, missingSummary } from "./dependencies.js";
+import { editorSummary } from "./potion-editor.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -156,6 +157,11 @@ export class WorkshopController {
       elaboracionesAbiertas: this.games.size,
       ajustes: {},
     };
+    try {
+      report.editorDePociones = editorSummary();
+    } catch (err) {
+      report.editorDePociones = `ERROR: ${err.message}`;
+    }
     for (const key of ["dailyCraftLimit", "automatePotionEffects", "applyMishapDamage", "legacySettingsImported"]) {
       try {
         report.ajustes[key] = game.settings.get(MODULE_ID, key);
@@ -179,16 +185,19 @@ export class WorkshopController {
     if (!def) return ui.notifications.warn(`La elaboración "${craftId}" no está registrada.`);
     if (!actor) return ui.notifications.warn("Elige primero un personaje.");
 
-    const potion = getPotion(options.choiceId ?? options.potionId);
+    // La poción con lo que el GM haya cambiado en el editor (CD, coste,
+    // tablas…). Una desactivada no sale en el desplegable, pero una macro
+    // antigua podría pedirla por id.
+    const potion = getEffectivePotion(options.choiceId ?? options.potionId);
     if (!potion) return ui.notifications.warn("Elige qué poción quieres elaborar.");
+    if (potion.enabled === false) return ui.notifications.warn(`${potion.name} no se puede elaborar en este mundo.`);
 
     const remaining = getRemainingCraftsToday();
     if (Number.isFinite(remaining) && remaining <= 0) {
       return ui.notifications.warn(`Ya has elaborado tus ${getDailyCraftLimit()} poción(es) de hoy. Vuelve mañana.`);
     }
 
-    const rarity = RARITIES[potion.rarity];
-    const costCp = gpToCp(getSetting(rarity.costSetting));
+    const costCp = gpToCp(potionCost(potion));
     if (actorFundsInCp(actor) < costCp) {
       return ui.notifications.error(`${actor.name} no tiene los ${cpToGpLabel(costCp)} gp que cuestan los ingredientes.`);
     }
@@ -208,8 +217,9 @@ export class WorkshopController {
       wagerCp: costCp,
       players: [{ id: game.user.id, name: actor.name, actorId: actor.id, ...def.buildPlayerExtra(actor) }],
       potion,
-      dc: rarity.dc,
+      dc: potionDc(potion),
       roundSkills: getRoundSkills(),
+      tables: effectiveTables(potion),
     });
     g.start();
     const record = { game: g, type: craftId, app: null, settled: false };

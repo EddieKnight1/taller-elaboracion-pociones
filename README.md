@@ -157,6 +157,55 @@ no de la elaboración: comprada en una tienda se comporta igual. Este módulo
 añade lo que sale en las tablas encima del objeto, pero no reescribe las
 pociones del SRD.
 
+## Editor de pociones
+
+*Configurar ajustes → Módulos → Editar pociones* (también
+`game.tallerPociones.openPotionEditor()`). Solo un usuario con rol
+**Gamemaster** puede cambiar nada; el Asistente lo ve en solo lectura.
+
+**La tabla de pociones** tiene todas las pociones agrupadas por categoría, con
+su rareza, su CD y su coste:
+
+- La casilla *Activa* decide si sale en el taller.
+- CD y coste vacíos usan los de su rareza (los costes por rareza están en
+  *Configurar El Taller*). Un valor propio se marca, y la flecha lo devuelve
+  a la rareza.
+- **Nueva poción** abre el editor vacío. También puedes **soltar un objeto de
+  un compendio** en la tabla: se crea una poción leyendo del objeto el nombre,
+  la rareza, si cura o hace daño, el tipo de daño, si es un aceite y cuál es la
+  actividad de beber. Lo que no se puede deducir (por ejemplo, si una poción
+  sin curación ni daño es de Mejora o de Utilidad) se avisa para que lo
+  elijas. Si el objeto ya es una poción del Taller, se abre su editor.
+- *Restablecer todo* deshace todo lo hecho en el editor, también las pociones
+  creadas.
+
+**El editor de una poción** tiene:
+
+1. **Propiedades:** nombre, descripción breve, categoría (decide las tablas),
+   rareza, CD, coste, tipo de daño del percance *Explosión*, si su efecto se
+   tira con dados, si se bebe, y el objeto de origen (suelta otro objeto encima
+   para cambiarlo). Las pociones nuevas necesitan un objeto de origen: el
+   módulo no redistribuye pociones, las clona de tus compendios.
+2. **Resultados según los aciertos:** las 8 combinaciones de aciertos y fallos
+   de las tres rondas, con la calidad, cuántos efectos e inconvenientes salen,
+   los percances y el precio de venta de esa poción. Son las reglas del juego,
+   comunes a todas: aquí se consultan.
+3. **Efectos adicionales e Inconvenientes:** cada tabla con su texto ya
+   adaptado a esa poción y su automatización. Se pueden editar, quitar,
+   reordenar y añadir resultados; el dado es el número de resultados (1d6 con
+   seis, 1d7 con siete). Cada resultado puede tener variantes para pociones
+   raras o muy raras, sin dados o que no se beben.
+   Por defecto se edita **la tabla de la categoría**, que comparten todas sus
+   pociones (la ventana dice cuántas). Con *Tabla propia de esta poción*, la
+   poción tiene la suya y las demás no cambian.
+4. **Percances:** comunes a todas las pociones; aquí solo se ven.
+
+Las pociones legendarias o artefactos no tienen rareza en el Taller: se tratan
+como muy raras y no se guardan sin una CD y un coste propios.
+
+Lo editado se guarda en un ajuste de mundo oculto y solo se guarda lo que
+difiere del módulo. Las pociones ya elaboradas no cambian.
+
 ## Compendio de pociones del mundo
 
 *Configurar ajustes → Módulos → Compendio de pociones del mundo* crea en tu
@@ -185,6 +234,10 @@ ningún otro.
   poción (por ejemplo, la de leer la mente), pulsa **Actualizar** en este
   menú: se añaden las que faltan y no se toca lo que ya tienes.
 
+Incluye las pociones creadas en el editor y deja fuera las desactivadas. Si en
+el editor cambias el objeto de origen de una poción, el Taller deja de usar la
+copia antigua del compendio hasta que pulses **Actualizar**, que la rehace.
+
 También se puede lanzar desde la consola:
 `game.tallerPociones.generatePotionCompendium()`.
 
@@ -208,7 +261,8 @@ color de dados para todos*). El resto tiene su propia ventana:
   columna por ronda. No deja guardar una ronda vacía.
 - **Compendios de origen** — lista ordenada de compendios, con casillas y
   flechas para ordenarlos.
-- **Compendio de pociones del mundo** — ver la sección anterior.
+- **Editar pociones** — ver «Editor de pociones».
+- **Compendio de pociones del mundo** — ver su sección.
 
 Todas las ventanas tienen altura máxima y hacen scroll, así que se ven enteras
 también en pantallas pequeñas.

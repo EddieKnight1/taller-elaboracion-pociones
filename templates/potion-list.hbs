@@ -1,0 +1,70 @@
+<div class="taller-settings-section taller-potion-list">
+  <div class="section-scroll">
+    <p class="hint section-intro">
+      CD y coste vacíos salen de la rareza
+      ({{#each rarities}}{{this.label}}: CD {{this.dc}}, {{this.cost}} gp{{#unless @last}} · {{/unless}}{{/each}}).
+      Los valores cambiados para una poción se marcan; <i class="fa-solid fa-rotate-left"></i> los devuelve a la rareza.
+      Los costes por rareza se cambian en «Configurar El Taller».
+    </p>
+    {{#if canEdit}}
+      <p class="hint taller-drop-hint">
+        <i class="fa-solid fa-hand-pointer"></i> Suelta aquí un objeto de un compendio para crear una poción a partir de él.
+      </p>
+    {{else}}
+      <p class="taller-readonly"><i class="fa-solid fa-lock"></i> Solo un usuario con rol <strong>Gamemaster</strong> puede cambiar las pociones.</p>
+    {{/if}}
+    {{#if editedCategories.length}}
+      <p class="hint">Tablas de categoría editadas: {{#each editedCategories}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}.</p>
+    {{/if}}
+
+    <table class="taller-potion-table">
+      <colgroup>
+        <col class="col-active" /><col /><col class="col-rarity" /><col class="col-dc" /><col class="col-cost" /><col class="col-edit" />
+      </colgroup>
+      <thead>
+        <tr><th>Activa</th><th>Poción</th><th>Rareza</th><th>CD</th><th>Coste (gp)</th><th></th></tr>
+      </thead>
+      <tbody>
+        {{#each groups}}
+          <tr class="taller-category-row"><td colspan="6">{{this.label}} · {{this.count}}</td></tr>
+          {{#each this.rows}}
+            <tr data-potion-id="{{this.id}}" class="{{#unless this.enabled}}is-disabled{{/unless}} {{#if this.dirty}}is-dirty{{/if}}">
+              <td><input type="checkbox" data-row="{{this.id}}" data-field="enabled" {{#if this.enabled}}checked{{/if}} {{#unless @root.canEdit}}disabled{{/unless}} /></td>
+              <td class="potion-name">
+                {{this.name}}
+                {{#if this.custom}}<span class="taller-tag">creada</span>{{/if}}
+                {{#if this.tablesEdited}}<span class="taller-tag">tabla propia</span>{{/if}}
+                {{#if this.needsValues}}<span class="taller-tag is-warning">fija CD y coste</span>{{/if}}
+              </td>
+              <td>{{this.rarityLabel}}</td>
+              <td>
+                <div class="value-cell">
+                <input type="number" min="1" max="40" step="1" data-row="{{this.id}}" data-field="dc" value="{{this.dc}}"
+                  placeholder="{{this.dcPlaceholder}}" class="{{#if this.dcOverridden}}is-overridden{{/if}}" {{#unless @root.canEdit}}disabled{{/unless}} />
+                {{#if this.dcOverridden}}{{#if @root.canEdit}}<button type="button" class="icon-button" data-action="revert" data-potion-id="{{this.id}}" data-field="dc" data-tooltip="Volver a la CD de la rareza"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}{{/if}}
+                </div>
+              </td>
+              <td>
+                <div class="value-cell">
+                <input type="number" min="0" step="any" data-row="{{this.id}}" data-field="cost" value="{{this.cost}}"
+                  placeholder="{{this.costPlaceholder}}" class="{{#if this.costOverridden}}is-overridden{{/if}}" {{#unless @root.canEdit}}disabled{{/unless}} />
+                {{#if this.costOverridden}}{{#if @root.canEdit}}<button type="button" class="icon-button" data-action="revert" data-potion-id="{{this.id}}" data-field="cost" data-tooltip="Volver al coste de la rareza"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}{{/if}}
+                </div>
+              </td>
+              <td><button type="button" data-action="edit" data-potion-id="{{this.id}}"><i class="fa-solid fa-pen-to-square"></i> {{#if @root.canEdit}}Editar{{else}}Ver{{/if}}</button></td>
+            </tr>
+          {{/each}}
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="menu-buttons">
+    <span class="footer-info">{{total}} pociones · {{active}} activas{{#if dirty}} · <strong>cambios sin guardar</strong>{{/if}}</span>
+    {{#if canEdit}}
+      <button type="button" data-action="new"><i class="fa-solid fa-plus"></i> Nueva poción</button>
+      <button type="button" data-action="reset-all"><i class="fa-solid fa-rotate-left"></i> Restablecer todo</button>
+      <button type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+    {{/if}}
+  </footer>
+</div>

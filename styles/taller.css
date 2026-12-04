@@ -407,3 +407,247 @@
   font-weight: bold;
   margin: 4px 0;
 }
+
+/* ---------------- Editor de pociones (1.0.2) ---------------- */
+
+.taller-potion-list .taller-readonly,
+.taller-potion-editor .taller-readonly {
+  font-weight: bold;
+  margin: 0 0 8px 0;
+}
+
+.taller-potion-list .taller-drop-hint {
+  margin: 0 0 8px 0;
+}
+
+.taller-potion-table,
+.taller-potion-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.taller-potion-table th,
+.taller-potion-table td,
+.taller-potion-editor table th,
+.taller-potion-editor table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(122, 92, 62, 0.25);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.taller-potion-table col.col-active { width: 52px; }
+.taller-potion-table col.col-rarity { width: 96px; }
+.taller-potion-table col.col-dc { width: 96px; }
+.taller-potion-table col.col-cost { width: 110px; }
+.taller-potion-table col.col-edit { width: 90px; }
+
+.taller-potion-table .taller-category-row td {
+  font-weight: bold;
+  background: rgba(122, 92, 62, 0.12);
+}
+
+.taller-potion-table tr.is-disabled td { opacity: 0.55; }
+.taller-potion-table tr.is-dirty td.potion-name { font-style: italic; }
+
+.taller-potion-table .value-cell {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.taller-potion-table input[type="number"] {
+  width: 64px;
+  height: 24px;
+}
+
+.taller-potion-table input.is-overridden,
+.taller-potion-editor input.is-overridden {
+  border-color: #2b6cb0;
+  color: #2b6cb0;
+  font-weight: bold;
+}
+
+.taller-potion-list .icon-button,
+.taller-potion-editor .icon-button {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.taller-potion-list .link-button,
+.taller-potion-editor .link-button {
+  width: auto;
+  display: inline;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.taller-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: normal;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: rgba(122, 92, 62, 0.18);
+}
+
+.taller-tag.is-warning {
+  background: rgba(178, 60, 60, 0.18);
+  color: #b23c3c;
+}
+
+.taller-potion-list .footer-info,
+.taller-potion-editor .footer-spacer {
+  flex: 1;
+  align-self: center;
+  font-size: 12px;
+}
+
+.taller-potion-editor fieldset {
+  border: 1px solid rgba(122, 92, 62, 0.5);
+  border-radius: 6px;
+  padding: 6px 10px 10px 10px;
+  margin-bottom: 10px;
+}
+
+.taller-potion-editor legend {
+  font-weight: bold;
+  padding: 0 4px;
+}
+
+.taller-potion-editor .taller-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+.taller-potion-editor .taller-grid label,
+.taller-potion-editor label.taller-wide {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.taller-potion-editor label.taller-wide { margin-top: 6px; }
+
+.taller-potion-editor .taller-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px dashed rgba(122, 92, 62, 0.7);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.taller-potion-editor .taller-source .source-uuid {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taller-potion-editor .taller-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.taller-potion-editor .taller-checks label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.taller-potion-editor .taller-notes {
+  list-style: none;
+  margin: 0 0 8px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(43, 108, 176, 0.1);
+  font-size: 12px;
+}
+
+.taller-potion-editor .taller-warning {
+  color: #b23c3c;
+  font-size: 12px;
+  margin: 6px 0 0 0;
+}
+
+.taller-potion-editor .taller-matrix .marks .ok { color: #1e8449; }
+.taller-potion-editor .taller-matrix .marks .ko { color: #b23c3c; }
+.taller-potion-editor .taller-matrix tr.is-failed td { opacity: 0.7; }
+
+.taller-potion-editor .table-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.taller-potion-editor .table-source select { width: auto; }
+
+.taller-potion-editor .taller-outcomes .col-roll { width: 36px; }
+.taller-potion-editor .taller-outcomes .col-label { width: 120px; }
+.taller-potion-editor .taller-outcomes .col-auto { width: 170px; }
+.taller-potion-editor .taller-outcomes .col-actions { width: 96px; }
+
+.taller-potion-editor .taller-outcomes td { vertical-align: top; }
+.taller-potion-editor .taller-outcomes tr.is-editing td { background: rgba(43, 108, 176, 0.08); }
+
+.taller-potion-editor .row-actions {
+  white-space: nowrap;
+}
+
+.taller-potion-editor .taller-auto {
+  display: inline-block;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(43, 108, 176, 0.15);
+}
+
+.taller-potion-editor .taller-auto.is-manual {
+  background: rgba(122, 92, 62, 0.15);
+}
+
+.taller-potion-editor .taller-entry-form {
+  padding: 6px 8px;
+  border: 1px solid rgba(43, 108, 176, 0.6);
+  border-radius: 6px;
+}
+
+.taller-potion-editor .entry-block {
+  padding: 4px 0 6px 0;
+  border-bottom: 1px solid rgba(122, 92, 62, 0.2);
+}
+
+.taller-potion-editor .entry-block .block-title,
+.taller-potion-editor .entry-block .variant-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: bold;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.taller-potion-editor .entry-buttons {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.taller-potion-editor .entry-buttons button { width: auto; }

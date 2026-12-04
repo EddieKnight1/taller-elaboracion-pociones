@@ -2,6 +2,8 @@ import { DEFAULT_ROUND_SKILLS } from "./crafting-skills.js";
 import { CraftingSkillsMenu } from "./crafting-skills-menu.js";
 import { ItemSourcesMenu } from "./item-sources-menu.js";
 import { PotionCompendiumMenu } from "./world-compendium.js";
+import { PotionListMenu } from "./potion-editor.js";
+import { CONFIG_SETTING } from "./potion-config.js";
 import { DEFAULT_ITEM_PACKS } from "./item-sources.js";
 import { SettingsSectionApp } from "./settings-section.js";
 import { craftingAvailable, missingSummary } from "./dependencies.js";
@@ -173,6 +175,27 @@ export function registerSettings() {
     });
   });
 
+  // Editor de pociones (1.0.2). El menú "restricted" deja entrar también al
+  // Asistente: la ventana se lo enseña en solo lectura (solo guarda el rol
+  // Gamemaster, decisión 7 del backlog).
+  registerMenuSafely("potionEditorMenu", {
+    name: "Pociones y resultados",
+    label: "Editar pociones",
+    hint: "Tabla de pociones con su CD y su coste, y editor de cada una: propiedades, resultados según los aciertos y tablas de efectos e inconvenientes. Se pueden crear pociones nuevas soltando un objeto de un compendio. Solo el Gamemaster.",
+    icon: "fa-solid fa-flask-vial",
+    type: PotionListMenu,
+    restricted: true,
+  });
+
+  // Lo que se edita en esa ventana (ver potion-config.js). Oculto: solo se
+  // cambia desde el editor.
+  game.settings.register(MODULE_ID, CONFIG_SETTING, {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
+  });
+
   registerMenuSafely("potionCompendiumMenu", {
     name: "Compendio de pociones del mundo",
     label: "Generar o actualizar",
@@ -222,8 +245,10 @@ export class CraftingSettingsMenu extends SettingsSectionApp {
 
   static get SECTION_INTRO() {
     const base =
-      "Las habilidades de cada ronda, los compendios de origen y el compendio " +
-      "del mundo tienen su propia pantalla en la lista de ajustes del módulo.";
+      "Los costes por rareza son los que usa cada poción si no tiene uno propio " +
+      "(«Editar pociones»). Las habilidades de cada ronda, los compendios de origen, " +
+      "el editor de pociones y el compendio del mundo tienen su propia pantalla en " +
+      "la lista de ajustes del módulo.";
     return craftingAvailable()
       ? base
       : `El Taller está desactivado ahora mismo: ${missingSummary()}. Estos ajustes se guardan igual. ${base}`;
@@ -276,6 +301,7 @@ const FALLBACKS = {
   craftedResaleFactor: 2,
   automatePotionEffects: true,
   applyMishapDamage: true,
+  potionConfig: {},
 };
 
 /** Claves que se copian desde La Taberna 1.2.1 (ver legacy.js). */

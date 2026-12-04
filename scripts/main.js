@@ -6,6 +6,7 @@ import { registerConsumptionHooks } from "./potion-consumption.js";
 import { syncMacros, seedHotbar, cleanupMacros } from "./macros.js";
 import { reportMissingDependencies } from "./dependencies.js";
 import { generatePotionCompendium } from "./world-compendium.js";
+import { PotionListMenu } from "./potion-editor.js";
 import { importLegacySettings, runLegacyConversion, convertLegacyPotions } from "./legacy.js";
 
 Hooks.once("init", () => {
@@ -15,6 +16,8 @@ Hooks.once("init", () => {
   game.tallerPociones = new WorkshopController();
   game.tallerPociones.cleanupMacros = cleanupMacros;
   game.tallerPociones.generatePotionCompendium = generatePotionCompendium;
+  // Editor de pociones (1.0.2). Lo mismo que el botón de los ajustes.
+  game.tallerPociones.openPotionEditor = () => new PotionListMenu().render(true);
   // CÓDIGO PUENTE (se retira en la versión siguiente a la 1.0.0).
   game.tallerPociones.convertLegacyPotions = runLegacyConversion;
   game.tallerPociones.scanLegacyPotions = (options = {}) => convertLegacyPotions({ ...options, dryRun: true });
@@ -73,6 +76,7 @@ Hooks.once("ready", async () => {
     `Taller de Pociones | v${version} listo. ` +
       "game.tallerPociones.openWorkshop() para elaborar, " +
       "game.tallerPociones.generatePotionCompendium() para el compendio del mundo, " +
+      "game.tallerPociones.openPotionEditor() para editar las pociones, " +
       "game.tallerPociones.convertLegacyPotions() para convertir las pociones de La Taberna, " +
       "game.tallerPociones.diagnose() si algo no responde."
   );

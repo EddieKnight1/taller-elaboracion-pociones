@@ -15,7 +15,7 @@ import { EFFECTS, DRAWBACKS, resolveEntry, resolveMishap } from "./potion-tables
  * (que el GM configura en los ajustes del mundo).
  */
 
-const QUALITIES = {
+export const QUALITIES = {
   3: { id: "perfect", label: "Poción perfecta", extraEffects: 1, extraDrawbacks: 0 },
   2: { id: "standard", label: "Poción estándar", extraEffects: 0, extraDrawbacks: 0 },
   1: { id: "weak", label: "Poción débil", extraEffects: 0, extraDrawbacks: 1 },
@@ -28,14 +28,56 @@ function d(sides) {
   return 1 + Math.floor(Math.random() * sides);
 }
 
-/** Tirada de "NdM". El motor es puro, así que no usa la clase Roll de Foundry. */
-function rollFormula(formula) {
-  const match = /^(\d+)d(\d+)$/.exec(String(formula).trim());
+/**
+ * Tirada de "NdM", "NdM+K", "NdM-K" o un número fijo. El motor es puro, así
+ * que no usa la clase Roll de Foundry. Hasta la 1.0.1 solo entendía "NdM";
+ * desde el editor de la 1.0.2 el GM puede escribir las otras formas.
+ */
+export function rollFormula(formula, die = d) {
+  const text = String(formula ?? "").replace(/\s+/g, "").toLowerCase();
+  if (/^\d+$/.test(text)) return Number(text);
+  const match = /^(\d+)d(\d+)(?:([+-])(\d+))?$/.exec(text);
   if (!match) return null;
-  const [, count, sides] = match.map(Number);
+  const count = Number(match[1]);
+  const sides = Number(match[2]);
+  if (!sides) return null;
   let total = 0;
-  for (let i = 0; i < count; i++) total += d(sides);
-  return total;
+  for (let i = 0; i < count; i++) total += die(sides);
+  if (match[3]) total += (match[3] === "-" ? -1 : 1) * Number(match[4]);
+  return Math.max(0, total);
+}
+
+/**
+ * Las ocho combinaciones posibles de aciertos y fallos en las tres rondas, con
+ * lo que da cada una según las reglas del motor. La usa el editor de pociones
+ * para enseñárselo al GM; sale de las mismas reglas que _finish, así que no se
+ * puede desincronizar del juego.
+ */
+export function outcomeMatrix() {
+  const rows = [];
+  for (const r1 of [true, false]) {
+    for (const r2 of [true, false]) {
+      for (const r3 of [true, false]) {
+        const successes = [r1, r2, r3].filter(Boolean).length;
+        const quality = QUALITIES[successes];
+        const failed = quality.id === "failed";
+        rows.push({
+          rounds: [r1, r2, r3],
+          successes,
+          quality: quality.id,
+          qualityLabel: quality.label,
+          effects: failed ? 0 : quality.extraEffects + (r3 ? 1 : 0),
+          drawbacks: failed ? 0 : quality.extraDrawbacks + (r3 ? 0 : 1),
+          // Fallar la Elaboración tira un percance; una elaboración fallida,
+          // otro más al final.
+          mishaps: (r2 ? 0 : 1) + (failed ? 1 : 0),
+          bonusToRound2: r1,
+        });
+      }
+    }
+  }
+  // Primero las mejores: más éxitos, y a igualdad los éxitos más tempranos.
+  return rows.sort((a, b) => b.successes - a.successes);
 }
 
 export class PotionCraftingGame {
@@ -47,13 +89,20 @@ export class PotionCraftingGame {
    * @param {object} config.potion - Entrada del catálogo (potions-catalog.js).
    * @param {number} config.dc - CD de elaboración, según la rareza.
    * @param {string[][]} config.roundSkills - Habilidades permitidas en cada ronda.
+   * @param {{effects: object[], drawbacks: object[]}} [config.tables] - Tablas
+   *   de la poción ya resueltas con lo que haya editado el GM (ver
+   *   potion-config.js). Sin ellas, las del código para su categoría.
    */
-  constructor({ id, wagerCp, players, potion, dc, roundSkills }) {
+  constructor({ id, wagerCp, players, potion, dc, roundSkills, tables = null }) {
     this.id = id;
     this.wagerCp = wagerCp;
     this.potion = potion;
     this.dc = dc;
     this.roundSkills = roundSkills;
+    this.tables = {
+      effects: tables?.effects ?? EFFECTS[potion.category] ?? [],
+      drawbacks: tables?.drawbacks ?? DRAWBACKS[potion.category] ?? [],
+    };
 
     this.players = players.map((p) => ({
       id: p.id,
@@ -229,13 +278,15 @@ export class PotionCraftingGame {
   }
 
   _rollEffect() {
-    const entry = this._resolveOutcome(EFFECTS[this.potion.category]);
+    const entry = this._resolveOutcome(this.tables.effects);
+    if (!entry) return this.log.push("La tabla de efectos adicionales está vacía: no sale ninguno.");
     this.effects.push(entry);
     this.log.push(`Efecto adicional — ${entry.label}: ${entry.text}`);
   }
 
   _rollDrawback() {
-    const entry = this._resolveOutcome(DRAWBACKS[this.potion.category]);
+    const entry = this._resolveOutcome(this.tables.drawbacks);
+    if (!entry) return this.log.push("La tabla de inconvenientes está vacía: no sale ninguno.");
     this.drawbacks.push(entry);
     this.log.push(`Inconveniente — ${entry.label}: ${entry.text}`);
   }
@@ -245,9 +296,17 @@ export class PotionCraftingGame {
    * que toque por rareza y por si la poción tiene dados, y tira por adelantado
    * las fórmulas del propio resultado (los puntos de golpe temporales, por
    * ejemplo) para que el objeto lleve una cifra concreta.
+   *
+   * El dado es el número de filas de la tabla: con las tablas del código es un
+   * d6, y si el GM añade o quita resultados en el editor, un d7 o un d5. Hasta
+   * la 1.0.1 era un d6 fijo.
    */
   _resolveOutcome(table) {
-    const entry = resolveEntry(table[d(6) - 1], this.potion);
+    if (!table?.length) return null;
+    const roll = d(table.length);
+    const entry = resolveEntry(table[roll - 1], this.potion);
+    entry.roll = roll;
+    entry.die = table.length;
     const formula = entry.auto?.formula;
     if (formula) {
       entry.rolledValue = rollFormula(formula);
@@ -256,9 +315,14 @@ export class PotionCraftingGame {
     return entry;
   }
 
-  /** Unidades del objeto resultante (la "dosis doble" da dos pociones). */
+  /**
+   * Unidades del objeto resultante. La "dosis doble" da dos pociones; desde la
+   * 1.0.2 el GM puede poner otra cantidad en el editor. Dos resultados de
+   * cantidad no se multiplican: cuenta el mayor.
+   */
   get resultQuantity() {
-    return this.effects.some((e) => e.quantity === 2) ? 2 : 1;
+    const amounts = this.effects.map((e) => Number(e.quantity)).filter((n) => Number.isFinite(n) && n > 1);
+    return amounts.length ? Math.max(...amounts) : 1;
   }
 }
 

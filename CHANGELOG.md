@@ -4,7 +4,63 @@ Todas las versiones notables del módulo se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el versionado sigue [SemVer](https://semver.org/lang/es/).
 
-## [1.0.1] — sin publicar
+## [1.0.2] — sin publicar
+
+Editor de pociones. **Nada probado todavía dentro de Foundry**: solo en
+simulación (stubs de Foundry 14, las ventanas en un navegador real y los datos
+de dnd5e 6.1.2).
+
+### Añadido
+
+- **Editor de pociones** (*Configurar ajustes → Módulos → Editar pociones*,
+  solo el rol Gamemaster; el Asistente lo ve en solo lectura).
+  - **Tabla de pociones:** todas, agrupadas por categoría, con su rareza, su
+    CD y su coste. Se pueden activar o desactivar (las desactivadas no salen
+    en el taller) y fijar una CD o un coste propios; vacío, usan los de su
+    rareza, como hasta ahora.
+  - **Editor de cada poción:** nombre, descripción breve, categoría, rareza,
+    CD, coste, tipo de daño del percance, si tira dados, si se bebe y objeto
+    de origen. Enseña lo que da cada una de las 8 combinaciones de aciertos y
+    fallos (calidad, efectos, inconvenientes, percances y precio de venta de
+    esa poción) y las tablas de efectos adicionales e inconvenientes tal como
+    le salen a esa poción.
+  - **Tablas editables:** añadir, quitar, reordenar y editar resultados, con
+    su automatización (los tipos de siempre: dados de curación o daño,
+    duración, PG temporales, condiciones, velocidad, desventaja, agotamiento,
+    cantidad, beber como reacción…) y sus variantes para pociones raras, sin
+    dados o que no se beben. Por defecto se edita la tabla de la categoría,
+    compartida por todas sus pociones; una poción puede tener su tabla propia.
+  - **Pociones nuevas:** botón *Nueva poción*, o soltar un objeto de un
+    compendio en la tabla. Se lee del objeto el nombre, la rareza, el
+    identificador, si cura o hace daño (para proponer la categoría), el tipo
+    de daño, si es un aceite y la actividad de beber. Lo que no se puede
+    deducir se avisa. Si el objeto ya es una poción del Taller, se abre su
+    editor en vez de duplicarla. Las legendarias y artefactos se tratan como
+    muy raras y exigen CD y coste propios.
+  - Soltar un objeto en el editor cambia el origen de esa poción sin tocar lo
+    demás.
+- `game.tallerPociones.openPotionEditor()`.
+
+### Cambiado
+
+- **El dado de cada tabla es su número de resultados.** Con las tablas del
+  módulo sigue siendo 1d6; si añades uno, 1d7.
+- La CD y el coste de una elaboración salen de la poción (con lo editado) y
+  el precio de venta se calcula sobre lo que se cobró de verdad.
+- El compendio del mundo genera también las pociones creadas en el editor y
+  deja fuera las desactivadas. Si cambias el origen de una poción, la copia
+  antigua del compendio deja de usarse y *Actualizar* la rehace.
+- Las fórmulas de PG temporales admiten `2d4+2` o un número fijo, además de
+  `1d6`.
+
+### Notas
+
+- Lo editado se guarda en un ajuste de mundo oculto (`potionConfig`). Las
+  pociones ya elaboradas no cambian. *Restablecer todo* lo deshace entero.
+- Solo se guarda lo que difiere del módulo: lo que no toques seguirá
+  recibiendo los cambios de versiones futuras.
+
+## [1.0.1] — 2026-12-04
 
 Versión de correcciones. **Nada probado todavía dentro de Foundry**: solo en
 simulación, con los datos reales de dnd5e 6.1.2.
